@@ -30,6 +30,30 @@ def disparaitre(c):
 
 
 class ReglementEscale(unittest.TestCase):
+    def test_le_merite_ne_change_pas_de_titulaire_avec_le_commandement(self):
+        c = arrivee(eclat=True)
+        ancien, releve = c.capitaine["personne_id"], c.equipage["Maud"]["personne_id"]
+        c.succeder("Maud", "relève")
+        quarts.accorder_effectif(c)
+        for nouvel_acte in (False, True):
+            with self.subTest(nouvel_acte=nouvel_acte):
+                partie = reprendre(c)
+                self.assertEqual(partie.capitaine["personne_id"], releve)
+                self.assertEqual(partie.anciens[-1]["personne_id"], ancien)
+                self.assertEqual(partie.anciens[-1]["eclat_en_cours"]["vers"], "Lune")
+                self.assertFalse(partie.mission.get("eclat"))
+                if nouvel_acte:
+                    partie.mission["eclat"] = True
+                partie._parvenir()
+                apres = reprendre(partie)
+                self.assertEqual(apres.capitaine["service"]["missions"], 1)
+                self.assertEqual(apres.capitaine["service"]["eclats"], int(nouvel_acte))
+                self.assertEqual(apres.equipage["Awa"]["service"]["eclats"], 1)
+                self.assertEqual(apres.anciens, c.anciens)
+                self.assertGreater(apres.credits, c.credits)
+                if not nouvel_acte:
+                    self.assertEqual(apres.eclats, 0)
+
     def test_derniere_fiche_archivee_et_reglement_unique_apres_reprise(self):
         for type_, effets in (("convoi", {"eclat": True}), ("convoi", {"manque": .4}),
                               ("piraterie", {"assaut": "abandonnee", "civils": 0, "eclat": True})):

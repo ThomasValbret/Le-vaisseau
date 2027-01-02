@@ -1211,6 +1211,14 @@ class Carriere:
             nom = self.successeur()
         self.anciens.append({"nom": ancien["nom"], "personne_id": ancien["personne_id"],
                              "jour": self.jour, "cause": cause})
+        if self.mission and self.mission.pop("eclat", False):
+            # L'action a eu lieu sous ce commandement. La relève pourra
+            # encore se distinguer, sans hériter de ce fait à l'escale.
+            m = self.mission["contenu"]
+            self.anciens[-1]["eclat_en_cours"] = {
+                k: m[k] for k in ("id", "type", "vers", "occurrence", "pli") if k in m}
+            self.mission["eclat_avant_releve"] = [
+                p["personne_id"] for n, p in self.equipage.items() if self._au_role_a_l_arrivee(n)]
         self.bord.perdre(ancien["nom"])
         self.dus.pop(ancien["nom"], None)
         if nom:
@@ -1699,7 +1707,8 @@ class Carriere:
             if p is not self.capitaine:
                 p["competence"] += (1000 - p["competence"]) // 40
             D.compter(p, "missions")
-            if self.mission.get("eclat"):
+            if self.mission.get("eclat") or (
+                    p is not self.capitaine and p["personne_id"] in self.mission.get("eclat_avant_releve", ())):
                 D.compter(p, "eclats")
         P.escale(self)
         F.controler(self)
