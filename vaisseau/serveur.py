@@ -68,14 +68,15 @@ def creer_serveur(port=0, graine=None, fichier=None, bord=None, jeu=None):
     depart = lire_plan(None) if fichier is DEPART else None
     pages = {"/": ("plan.html" if fichier else "jeu.html" if jeu else "page.html", "text/html"), "/rendu.js": ("rendu.js", "text/javascript"), "/jeu.js": ("jeu.js", "text/javascript"), "/organisation.js": ("organisation.js", "text/javascript"), "/personnages.js": ("personnages.js", "text/javascript"), "/carte.js": ("carte.js", "text/javascript"), "/alentours.js": ("alentours.js", "text/javascript"), "/quai.js": ("quai.js", "text/javascript"), "/cameras.js": ("cameras.js", "text/javascript"), "/route.js": ("route.js", "text/javascript"), "/ondes.js": ("ondes.js", "text/javascript"), "/passerelle.js": ("passerelle.js", "text/javascript"), "/atelier.js": ("atelier.js", "text/javascript")}
     if jeu:
-        for module in ("musique", "accueil"):
+        pages["/pupitre.css"] = ("pupitre.css", "text/css")
+        for module in ("musique", "accueil", "pupitre"):
             pages[f"/{module}.js"] = (f"{module}.js", "text/javascript")
         for nom in ("orbite", "veille", "alerte"):
             pages[f"/musique/{nom}.mp3"] = (f"musique/{nom}.mp3", "audio/mpeg")
         pages["/illustrations/capitaine.webp"] = ("illustrations/capitaine.webp", "image/webp")
         pages["/illustrations.js"] = ("illustrations.js", "text/javascript")
         pages["/carene.js"] = ("carene.js", "text/javascript")
-        for nom in ("carene", "passerelle", "exercices", "equipage", "materiel", "ponts", "rubriques", "services"):
+        for nom in ("carene", "passerelle", "exercices", "equipage", "materiel", "ponts", "rubriques", "services", "quart", "ciel"):
             chemin = f"illustrations/{nom}.webp"
             pages["/" + chemin] = (chemin, "image/webp")
 

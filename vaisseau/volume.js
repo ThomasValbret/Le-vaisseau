@@ -68,11 +68,7 @@ function creerVueVolume(toile, selectionner, rafraichir) {
     if (toile.height !== hauteur) toile.height = hauteur;
     contexte.setTransform(dpr, 0, 0, dpr, 0, 0);
     contexte.lineWidth = 1;
-    const fond = contexte.createRadialGradient(l/2, h/2, 0, l/2, h/2, Math.max(l,h)*.6);
-    fond.addColorStop(0, "#203d45");
-    fond.addColorStop(1, "#071216");
-    contexte.fillStyle = fond;
-    contexte.fillRect(0, 0, l, h);
+    contexte.clearRect(0, 0, l, h);
     contexte.beginPath();
     for (let x = (l / 2) % 28; x < l; x += 28) { contexte.moveTo(x, 0); contexte.lineTo(x, h); }
     for (let y = (h / 2) % 28; y < h; y += 28) { contexte.moveTo(0, y); contexte.lineTo(l, y); }

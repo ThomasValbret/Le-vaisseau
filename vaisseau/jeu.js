@@ -84,6 +84,9 @@ function recevoir(e, suite = null) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {
+    onglet = "commandement";
+    choisi = null;
+    vus.clear();
     derniereAvance = avanceIncertaine = null;
     vitesse = 0;
   }
@@ -93,11 +96,17 @@ function recevoir(e, suite = null) {
     avanceIncertaine = null;
     if (derniereAvance.restantes) vitesse = 0;
   }
-  if (e.accueil) derniereAvance = avanceIncertaine = null;
+  if (e.accueil) {
+    derniereAvance = avanceIncertaine = null;
+    document.querySelectorAll("[popover]").forEach(d => d.hidePopover?.());
+  }
   if (e.accueil || (avant?.capitaine && e.capitaine && avant.capitaine !== e.capitaine)) notes.length = 0;
   if (e.choix) choixCombat = e.choix;
   if (e.plan) volumesPlan = e.volumes_plan || {};
   if (e.plan) { empreinte = e.empreinte; planRecu = e.plan; etages = compterEtages(); if (premierPlan) { premierPlan = false; etage = etageDe(e.gens?.find(g => g.nom === e.capitaine)?.case || [0, 0]); } if (etage >= etages) etage = 0; nomsEtages = rendu.noms = nommerEtages(e.plan); rendu.charger(e.plan, etage); montrerEtage(); const l = e.vitrine === "chantier" ? 1 : 1.5; if (l === 1) rendu.bornes = [0, 0, e.plan.largeur, e.plan.hauteur]; if (rendu.marge !== l || vueDe !== e.vitrine) { rendu.marge = l; vueDe = e.vitrine; if (rendu.T) rendu.toutVoir(); } }
+  const avis = e.refus || e.evenements.find(x => x.pause)?.texte;
+  $("avis-bord").hidden = !avis || !!e.accueil;
+  $("avis-bord").textContent = avis || "";
   if (e.refus && !e.accueil) noter(e.refus, "mal");
   for (const x of e.evenements) if (e.mode === "bord" || x.type !== "bataille") noter(x.texte, x.pause ? "mal" : "");
   if (e.evenements.some(x => x.pause) || e.scene?.question && e.scene.question.texte !== avant?.scene?.question?.texte) vitesse = 0;
@@ -180,7 +189,7 @@ $("avance-reste").onclick = () => {
   }
 };
 document.addEventListener("keydown", e => {
-  if (e.target.closest?.("[data-musique], [data-volume-musique], #agrandir-tactique")) return;
+  if (e.target.closest?.("[data-musique], [data-volume-musique], #agrandir-tactique, [popover], [popovertarget]")) return;
   if (!etat || etat.accueil || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
   if (e.code === "Space") { e.preventDefault(); regler(vitesse ? 0 : derniere); }
   else if (/^[1-6]$/.test(e.key)) regler(VITESSES[e.key - 1]);
@@ -207,10 +216,13 @@ function afficher() {
   const avance = derniereAvance, partielle = $("avance-partielle");
   const texteAvance = avanceIncertaine != null ? `Avance sans confirmation (${avanceIncertaine}). Consultez l'heure du serveur avant de la redemander.`
     : avance ? `${avance.demandees} s demandées · ${avance.jouees} s jouées · ${avance.restantes} s restantes` : "";
+  $("compteur").hidden = !texteAvance || !!etat?.accueil;
   partielle.hidden = !texteAvance;
   $("avance-reste").hidden = !avance?.restantes || avanceIncertaine != null || !!vitesse;
   if (partielle.textContent !== texteAvance) partielle.textContent = texteAvance;
   if (!etat) return; if (enfonce) { attente = true; return; }
+  $("embarquement").hidden = true;
+  $("passerelle").hidden = !!etat.accueil;
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
@@ -229,8 +241,12 @@ function afficher() {
   $("versAlentours").setAttribute("aria-pressed", pres);
   $("volume").hidden = $("volume-outils").hidden = !interieur || !enVolume;
   $("carte").hidden = interieur && enVolume;
-  maj("temps", [vitesse], () => [bouton("❚❚", () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...VITESSES.map((v, i) => bouton(DITES[v], () => regler(v), {"aria-pressed": vitesse === v, title: `${v} secondes simulées par seconde (touche ${i + 1})`}))]);
-  $("sauver").disabled = !etat.sauvegarde_disponible; $("style").hidden = ciel || pres || !$("volume").hidden; $("style").textContent = style === "tuiles" ? "Style léché" : "Style tuiles";
+  Pupitre.consoles(m, table_, ciel, pres, tactiqueSeule && !ciel);
+  maj("temps", [vitesse], () => [bouton([Pupitre.icone("pause"), "Pause"], () => regler(0), {"aria-pressed": !vitesse, title: "Pause (espace)", "aria-label": "Pause"}), ...VITESSES.map((v, i) => bouton(DITES[v], () => regler(v), {"aria-pressed": vitesse === v, title: `${v} secondes simulées par seconde (touche ${i + 1})`}))]);
+  $("sauver").disabled = !etat.sauvegarde_disponible;
+  $("style").hidden = ciel || pres || !$("volume").hidden || table_;
+  $("legendes").hidden = !interieur || enVolume;
+  $("style").textContent = style === "tuiles" ? "Style illustré" : "Style tuiles";
   if ($("accueilBouton")) $("accueilBouton").hidden = accueil;
   if (table_) return afficherAtelier();
   if (m === "bord" || m === "bataille") {
@@ -273,44 +289,57 @@ function ongletsDuBord() {
   const groupes = rubriques(etat);
   const actif = groupes.flat().find(([k]) => k === onglet);
   const bandeau = $("bandeau");
+  bandeau.hidden = onglet === "commandement";
   bandeau.textContent = actif[1];
   bandeau.classList.toggle("services", actif[2] >= 4);
   bandeau.style.setProperty("--scene", actif[2] % 4);
-  return groupes.map(groupe => el("div", {className:"groupe"}, groupe.map(([k, t]) =>
-    bouton(t, () => ouvrirOnglet(k), {"aria-pressed": onglet === k}))));
+  return Pupitre.navigation(groupes, onglet);
 }
 const personne = nom => etat.gens.find(g => g.nom === nom);
 function commandement() {
   const e = etat, m = e.mission, p = e.port, r = [];
-  r.push(el("h2", {textContent: e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible"}));
   const ordre = m || p.attend;
-  const situation = m ? `${m.de} → ${m.vers} · ${m.phase}` : `À quai · ${e.lieu} → ${ordre.vers}`;
   const obstacles = p?.obstacles || [];
+  const action = (texte, suite, options = {}) =>
+    bouton([texte, Pupitre.icone("fleche")], suite, {className:"fort", ...options});
   const actionsMission = e.decision
-    ? [bouton("Lire les choix", () => {
+    ? [action("Lire les choix", () => {
+        if (surCarte || surAlentours) choisirInterieur(enVolume);
+        Pupitre.montrerFil(false);
         $("decision").scrollIntoView({block: "nearest"});
         $("decision").querySelector(".choix button:not(:disabled)")?.focus();
-      }, {className: "fort"})]
-    : m ? [bouton("Suivre le vol", () => ouvrirOnglet("port"))]
-      : [bouton("Appareiller", () => taper("partir"), {className: "fort", disabled: !e.commandement_disponible || !!obstacles.length}),
-        bouton("Préparer le départ", () => ouvrirOnglet("port")),
-        boutonOffres(p)];
-  r.push(el("section", {className: "briefing"},
-    el("p", {className: "doux", textContent: situation}),
-    el("h3", {textContent: ordre.titre}),
-    el("p", {textContent: ordre.ordre || ""}),
-    obstacles.length ? el("p", {className: "mal", textContent: obstacles.join(" ")}) : null,
-    el("div", {className: "ligne"}, actionsMission)));
-  r.push(el("div", {className: "ligne actions-commandement"},
-    bouton("Rapports reçus", () => ouvrirOnglet("rapports")),
-    bouton("Équipage", () => ouvrirOnglet("equipage")),
-    e.postes && bouton("Postes de combat", () => ouvrirOnglet("postes"))));
+      })]
+    : m ? [action("Suivre le vol", () => ouvrirOnglet("port"))]
+      : [action("Appareiller", () => taper("partir"), {disabled: !e.commandement_disponible || !!obstacles.length}),
+        bouton("Préparer le départ", () => ouvrirOnglet("port"))];
+  r.push(el("section", {className:"briefing"},
+    el("div", {className:"illustration-ordre"},
+      el("span", {textContent: e.decision ? "Décision attendue" : ordre.choisie ? "Mission acceptée" : "Ordre de mission"}),
+      el("h2", {textContent:ordre.titre})),
+    el("div", {className:"trajet"}, m ? m.de : e.lieu, Pupitre.icone("fleche"), ordre.vers,
+      el("span",{textContent:m ? m.phase : "À quai"})),
+    el("p", {textContent:ordre.ordre || ""}),
+    obstacles.length ? el("p", {className:"mal", textContent:obstacles.join(" ")}) : null,
+    !e.commandement_disponible && el("p", {className:"mal",textContent:"Commandement indisponible"}),
+    el("div",{className:"actions-mission"}, actionsMission),
+    !m && !e.decision && boutonOffres(p)));
+  const aller = id => {
+    const cible = $(id);
+    cible?.scrollIntoView({block:"start"});
+    cible?.focus({preventScroll:true});
+  };
   if (e.gens.length) {
-    r.push(el("div", {className: "portraits", role: "group", "aria-label": "Ouvrir un dossier"},
-      e.gens.map(g => bouton([buste(g, g.nom === e.capitaine, 42)], () => choisir(g.nom),
-        {title: g.nom + " · " + dire(g.specialite), "aria-label": "Dossier de " + g.nom}))));
+    r.push(el("div",{className:"titre-role"}, el("h3",{textContent:"Équipage"}),
+      bouton(["Voir les dossiers", Pupitre.icone("fleche")], () => ouvrirOnglet("equipage"))),
+      el("div", {className:"portraits",role:"group","aria-label":"Ouvrir un dossier"},
+        e.gens.map(g => bouton([buste(g, g.nom === e.capitaine, 58),
+          el("span", {textContent:g.nom.split(" ")[0]})], () => choisir(g.nom),
+          {title:g.nom + " · " + dire(g.specialite), "aria-label":"Dossier de " + g.nom}))));
   }
-  if (e.commandement_disponible) r.push(el("h3", {textContent:"Parler et donner un ordre"}),
+  r.push(el("div", {className:"actions-commandement"},
+    e.commandement_disponible && bouton([Pupitre.icone("ordre"),"Parler et ordonner"], () => aller("ordre-personnel")),
+    e.postes && bouton([Pupitre.icone("alerte"),"Postes de combat"], () => ouvrirOnglet("postes"))));
+  if (e.commandement_disponible) r.push(el("h3", {id:"ordre-personnel",tabIndex:-1,textContent:"Parler et donner un ordre"}),
     el("p", {className:"doux", textContent:"Un ordre passe avant la routine. Pour réserver une heure ou un quart, ouvrez Travail et corvées."}),
     Organisation.selecteurIndividuel(ordresIndividuels), ...ordreCommun());
   if (e.gravite) r.push(el("p", {textContent: `Pesanteur du moment : ${e.gravite}.`}));
@@ -345,7 +374,7 @@ function auxPostes() {   // un ordre de la vie du bord : à toute heure, ennemi 
 function ordreCommun() {   // la voix du capitaine à tout le bord, ou la voie des officiers
   const o = etat.officiers, feu = etat.objets.alarmes.length, choix = {rassembler: "Me rejoindre", ...(Object.keys(etat.taches).length ? {tache: "Faire un travail"} : {}), repos: "Se reposer", ...(commun.poste ? {poste: "Aux postes de combat"} : {}), ...(feu ? {eteindre: "Combattre le feu"} : {})}; if (!choix[commun.quoi]) commun.quoi = "rassembler";
   if (!o.some(x => x.poste === commun.poste)) commun.poste = ""; if (!etat.taches[commun.tache]) commun.tache = Object.keys(etat.taches)[0]; const refaire = () => { vus.delete("panneau"); afficher(); };
-  return [el("h3", {textContent: "Donner un ordre"}), el("div", {className: "ligne"}, liste(commun.poste, {"": "À tout le vaisseau", ...Object.fromEntries(o.map(x => [x.poste, `Par ${x.nom}, ${x.titre.toLowerCase()} (${x.gens})`]))}, v => { commun.poste = v; refaire(); }, "À qui"),
+  return [el("h3", {id:"ordre-bord",tabIndex:-1,textContent: "Donner un ordre"}), el("div", {className: "ligne"}, liste(commun.poste, {"": "À tout le vaisseau", ...Object.fromEntries(o.map(x => [x.poste, `Par ${x.nom}, ${x.titre.toLowerCase()} (${x.gens})`]))}, v => { commun.poste = v; refaire(); }, "À qui"),
       liste(commun.quoi, choix, v => { commun.quoi = v; refaire(); }, "Ordre"), commun.quoi === "tache" ? liste(commun.tache, etat.taches, v => { commun.tache = v; refaire(); }, "Travail") : null,
       bouton("Ordonner", () => homme("ordonner_a_tous", null, {poste: commun.poste, ordre: {quoi: commun.quoi, ...(commun.quoi === "tache" ? {tache: commun.tache} : {})}}), {className: "fort"})),
     el("p", {className: "doux", textContent: commun.poste ? "Un officier choisit qui envoyer, et laisse dormir ceux qui ne sont pas de quart." : o.length ? "Tout le monde lâche son travail, même ceux qui dorment." : "Aucun officier à bord : vos ordres passent par les liaisons disponibles."})];
@@ -413,8 +442,13 @@ function monde() {
 function afficherBord() {
   const e = etat, m = e.mission; placerCarte($("vue"));
   $("titre").textContent = e.vaisseau; $("heure").textContent = `Jour ${e.jour}, ${heure(e.minute)}`;
-  const statutCapitaine = e.commandement_disponible ? `${e.capitaine}, ${e.grade || "capitaine"}` : "Commandement indisponible";
-  $("resume").textContent = statutCapitaine + " · " + (m ? `${m.titre} : ${m.de} vers ${m.vers}, jour ${m.jours} sur ${m.duree}` : `À quai : ${e.lieu}. ${e.credits.toLocaleString("fr")} crédits`);
+  $("resume").textContent = m ? m.de + " → " + m.vers + " · Jour " + m.jours + " sur " + m.duree
+    : "À quai · " + e.lieu + " · " + e.credits.toLocaleString("fr") + " crédits";
+  maj("titulaire", [e.capitaine, e.grade, e.commandement_disponible], () => {
+    const g = e.gens.find(g => g.nom === e.capitaine);
+    return [g && buste(g, true, 38), el("span", {}, el("b",{textContent:e.capitaine}),
+      el("small",{textContent:e.commandement_disponible ? e.grade || "Capitaine" : "Indisponible"}))];
+  });
   if (m && ["chantier", "flotte", "vivier"].includes(onglet)) onglet = "port";
   const panneau = $("panneau");
   if (panneau.dataset.rubrique !== onglet) {
@@ -450,7 +484,9 @@ function afficherBord() {
   else maj("panneau", [onglet, m, e.port, e.elan, e.navigation, e.ordres, capVise, e.console.at(-1)], m ? mission : port);
   $("bord").classList.toggle("voix", !!e.decision?.audiences?.length);
   maj("decision", [e.decision, e.console.at(-1), e.port?.attend], decision);
-  fil("fil", [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]);
+  const lignes = [...e.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)];
+  Pupitre.liaisons(e, lignes);
+  fil("fil", lignes);
   // Le rendu peut être différé jusqu'au relâchement du pointeur.
   if (rejoindreOffres) {
     rejoindreOffres = false;
@@ -709,7 +745,13 @@ function decision() {
 }
 
 /* ---------- Plan ---------- */
-const carte = $("carte"), rendu = new Rendu(carte, {style, clic: cliquer, survol: survoler, change: () => { $("menu").hidden = true; sale = true; }});
+const carte = $("carte"), rendu = new Rendu(carte, {style, fondTransparent:true, clic: cliquer, survol: survoler, change: () => { $("menu").hidden = true; sale = true; }});
+rendu.legendes = true;
+$("legendes").onclick = () => {
+  rendu.legendes = !rendu.legendes;
+  $("legendes").setAttribute("aria-pressed", rendu.legendes);
+  sale = true;
+};
 let sale = true, dessine = 0, viseScene = null;
 let enVolume = false, isolerVolume = false;
 const volume = creerVueVolume($("volume"), (visee, point) => {
@@ -804,7 +846,7 @@ function silhouette(q, p, n, nombre) {
   if (q.porte && !couche) dessinerObjet(g, q.porte.objet, X + (p.sens === "gauche" ? -.3 : p.sens === "droite" ? .3 : 0) * T, Y - T * .3, T * .7, 1);
   const signe = /^(dort|somnole)/i.test(q.fait) ? "z" : /^(bavarde|parle)/i.test(q.fait) ? "…" : /^(répare|bricole)/i.test(q.fait) ? "⚒" : /^(soigne|porte) /i.test(q.fait) ? "+" : null;
   if (signe && !p.route.length) { g.font = `700 ${Math.round(T * .5)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = T * .1; g.strokeStyle = "#14161c"; g.strokeText(signe, X + T * .42, haut + T * .12); g.fillStyle = signe === "+" ? "#ff7d5c" : "#f5f1e8"; g.fillText(signe, X + T * .42, haut + T * .12); }
-  if (q.nom === choisi || nombre === 1 && T > 46 * rendu.dpr) { g.font = `600 ${Math.max(11 * rendu.dpr, T * .3)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 3 * rendu.dpr; g.strokeStyle = "#14161c"; g.strokeText(q.nom, X, Y + T * .08); g.fillStyle = "#f5f1e8"; g.fillText(q.nom, X, Y + T * .08); }
+  if (rendu.legendes && (q.nom === choisi || nombre === 1 && T > 46 * rendu.dpr)) { g.font = `600 ${Math.max(11 * rendu.dpr, T * .3)}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 3 * rendu.dpr; g.strokeStyle = "#14161c"; g.strokeText(q.nom, X, Y + T * .08); g.fillStyle = "#f5f1e8"; g.fillText(q.nom, X, Y + T * .08); }
 }
 function dessinerBord() {
   if (!$("volume").hidden && planRecu && etat.gens) {
@@ -820,7 +862,7 @@ function dessinerBord() {
   if (etat.postes?.eclairage === "alerte") {
     g.save(); g.fillStyle = "rgba(175, 26, 22, .18)"; g.fillRect(0, 0, carte.width, carte.height); g.restore();
   }
-  dessinerVoile(); rendu.passages(); rendu.etiquettesMateriel();
+  dessinerVoile(); rendu.passages(); if (rendu.legendes) rendu.etiquettesMateriel();
   const pile = new Map();
   for (const g of [...etat.gens].sort((a, b) => (gens[a.nom]?.y || 0) - (gens[b.nom]?.y || 0))) {
     const p = gens[g.nom];
@@ -836,7 +878,7 @@ function dessinerBord() {
   });
   for (const f of etat.objets.feux) if ((f.length > 3 ? f[2] : 0) === etage) dessinerFeu(g, rendu.px(f[0] + .5), rendu.py(f[1] + .95), T, f.at(-1), calme ? 0 : performance.now());
   dessinerCameras();
-  for (const p of rendu.pieces) { if (!p.cases.length) continue; const feu = etat.objets.alarmes.includes(p.cle); if (feu) rendu.contour(p, "#ff7d5c"); if (!p.automatise && (feu || p.cases.length > 5)) rendu.etiquette(p, feu ? [`${p.nom} : alarme incendie`, `${p.nom} : au feu`, "Au feu"] : [p.nom], feu); }
+  for (const p of rendu.pieces) { if (!p.cases.length) continue; const feu = etat.objets.alarmes.includes(p.cle); if (feu) rendu.contour(p, "#ff7d5c"); if (!p.automatise && (feu || (rendu.legendes && p.cases.length > 5))) rendu.etiquette(p, feu ? [`${p.nom} : alarme incendie`, `${p.nom} : au feu`, "Au feu"] : [p.nom], feu); }
 }
 function cliquer(x, y, point = [rendu.px(x) / rendu.dpr, rendu.py(y) / rendu.dpr], exterieur = false) {
   if (etat.mode === "scene") { const p = rendu.piece(Math.floor(x), Math.floor(y)); if (p) { viseScene = p.cle; vus.delete("ordresScene"); sale = true; afficher(); } return; }
@@ -1046,4 +1088,5 @@ $("sauver").onclick = () => demander({type: "sauver"});
 $("accueilBouton").onclick = () => demander({type: "partie", faire: "accueil"});
 $("style").onclick = () => { style = style === "tuiles" ? "leche" : "tuiles"; rendu.style = style; try { localStorage.setItem("vaisseau-style", style); } catch {} sale = true; afficher(); };
 illustrations.charger(() => { rendu.oublier(); sale = true; });
-fetch("/etat").then(r => r.json()).then(e => { choixCombat = e.choix || null; recevoir(e); taille(); requestAnimationFrame(horloge); }).catch(e => { $("resume").textContent = "Impossible de charger la partie."; console.error(e); });
+Pupitre.installer();
+fetch("/etat").then(r => r.json()).then(e => { choixCombat = e.choix || null; recevoir(e); taille(); requestAnimationFrame(horloge); }).catch(e => { $("embarquement").hidden = false; $("embarquement").querySelector("span").textContent = "Impossible de charger la partie. Vérifiez le serveur puis rechargez la page."; console.error(e); });

@@ -100,20 +100,6 @@ header .heure{padding-left:12px;border-left:1px solid var(--trait);font-weight:5
 #resume{color:#c6d5d3;font-size:13px;flex:1 1 270px}
 .temps{gap:2px;flex-wrap:wrap}
 .temps button,header .ligne button,.volume-outils button,.zoom button{font-size:13px;padding:6px 9px}
-header .droite{margin-left:0;gap:3px}
-header .ligne:last-child{margin-left:auto}
-.temps button{background:#0d191e;border-color:#263e46}
-.temps button[aria-pressed=true]{color:#ffcb8c;background:#3a3127;border-color:#9c7242}
-#sauver{color:#eed0a6}
-header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue button[aria-pressed=true]{
-  background:#eac18a;color:#1b2225;border-color:#f5d6a9;font-weight:650}
-#onglets{display:grid;gap:3px}
-#onglets .groupe{display:grid;grid-template-columns:1.39fr 1.15fr 1fr .9fr;gap:3px}
-#onglets .groupe:has(>:last-child:nth-child(3)){grid-template-columns:1.39fr 1.15fr 1fr}
-#onglets .groupe:has(>:last-child:nth-child(2)){grid-template-columns:1fr 1fr}
-#onglets button{font-size:12px;line-height:1.3;text-align:center;padding:6px 2px;border-radius:4px}
-#onglets button:not([aria-pressed=true]){background:#172a31;border-color:#2d464c;color:#cedddb}
-#onglets button:hover:not([aria-pressed=true]){background:#2b4750;border-color:#7dacad;color:white}
 #panneau{scrollbar-color:#516e73 #112125;scrollbar-width:thin}
 #bandeau{--image:url("/illustrations/rubriques.webp");position:relative;isolation:isolate;overflow:hidden;
   display:flex;align-items:center;margin:-9px -11px 12px;min-height:clamp(72px,10vh,105px);padding:10px 16px;
@@ -160,19 +146,8 @@ header .droite button[aria-pressed=true],#onglets button[aria-pressed=true],#vue
 .nuancier .echantillon{width:44px}
 .nuancier button.terne .echantillon{opacity:.55}
 .nuancier button[aria-pressed=true]{outline:1px solid #f1c986;outline-offset:1px}
-@media(min-width:1001px){
-  header{display:grid;grid-template-columns:auto auto auto auto 1fr auto}
-  #resume{grid-column:5/7;grid-row:1;text-align:right}
-  #avance-partielle:not([hidden]){grid-column:1/6;grid-row:3}
-  #avance-reste{grid-column:6;grid-row:3}
-  header .droite{grid-column:1/6;grid-row:2}
-  header .ligne:last-child{grid-row:2;grid-column:6}
-  #bord:not(.voix){grid-template-rows:minmax(0,1fr) clamp(130px,20vh,210px)}
-}
 @media(max-width:1100px){#aide-volume{display:none}}
 @media(max-width:600px){
-  #onglets .groupe{grid-template-columns:1.3fr 1fr}
-  #onglets .groupe:has(>:last-child:nth-child(3)){grid-template-columns:1.3fr 1fr 1fr}
   #etages span{max-height:4.7em;overflow:auto}
   #vue .zoom{flex-wrap:wrap;justify-content:end}
   #resume{flex-basis:100%}
@@ -271,29 +246,44 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
   #onglets button{font-size:11px}
 }
 </style>
+<link rel="stylesheet" href="/pupitre.css">
 </head>
 <body>
 <div role="status" id="traitement" hidden></div>
 <main id="accueil" hidden></main>
-<header>
+<div id="embarquement" role="status"><div>Le Vaisseau</div><span>Ouverture de la passerelle…</span></div>
+<header hidden>
   <svg class="insigne" width="48" height="36" viewBox="0 0 48 36" aria-hidden="true">
     <g fill="none" stroke="currentColor" stroke-width="1.5">
       <circle cx="24" cy="18" r="13"/><path d="M1 14h10m-7 4h11m-8 4h5M47 14H37m7 4H33m8 4h-5"/>
     </g><path fill="currentColor" d="M24 0l3.5 14 7 4-7 3L24 36l-3.5-15-7-3 7-4z"/>
   </svg>
-  <h1 id="titre">À bord</h1><span class="heure" id="heure"></span>
-  <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
-  <span id="avance-partielle" class="doux" role="status" hidden></span>
-  <button id="avance-reste" type="button" hidden>Jouer le reste</button>
-  <span id="resume"></span>
-  <div class="droite ligne" role="group" aria-label="Représentation">
+  <div id="identite"><h1 id="titre">À bord</h1><span id="resume"></span></div>
+  <div id="chronometre">
+    <span class="heure" id="heure"></span>
+    <div class="temps" id="temps" role="group" aria-label="Écoulement du temps"></div>
+  </div>
+  <div id="titulaire"></div>
+  <div id="carriere" role="group" aria-label="Carrière">
+    <button id="sauver" type="button" aria-label="Sauvegarder" title="Sauvegarder la partie">Sauvegarder</button>
+    <button id="son" type="button" popovertarget="audio" aria-label="Réglages audio" title="Réglages audio"></button>
+    <div id="audio" popover><button type="button" data-musique>♪ Musique</button><input type="range" min="0" max="100" data-volume-musique aria-label="Volume musical"></div>
+    <button id="accueilBouton" type="button" aria-label="Accueil" title="Accueil"></button>
+  </div>
+</header>
+<div id="compteur" hidden><span id="avance-partielle" role="status" hidden></span>
+  <button id="avance-reste" type="button" hidden>Jouer le reste</button></div>
+<div id="avis-bord" role="status" hidden></div>
+<div id="passerelle" hidden>
+  <nav id="onglets" aria-label="Services du bord"></nav>
+  <div id="ecrans">
+  <div id="vues" role="group" aria-label="Représentation">
     <button id="vue2d" type="button">Intérieur 2D</button><button id="vue3d" type="button">Intérieur 3D</button>
     <button id="agrandir-tactique" type="button" aria-controls="combat bord" hidden>Agrandir la tactique</button>
     <button id="versAlentours" type="button">Vue tactique</button><button id="versCarte" type="button">Carte du système</button>
+    <button id="legendes" type="button" aria-pressed="true" title="Afficher ou masquer les noms sur le plan">Légendes</button>
     <button id="style" type="button">Style tuiles</button>
   </div>
-  <div class="ligne" role="group" aria-label="Carrière"><button type="button" data-musique>♪ Musique</button><input type="range" min="0" max="100" data-volume-musique aria-label="Volume musical"><button id="sauver" type="button">Sauvegarder</button><button id="accueilBouton" type="button">Accueil</button></div>
-</header>
 <main id="bord" class="ecran">
   <div class="vue" id="vue"><canvas id="carte" tabindex="0" role="img" aria-label="Plan installé et dernières observations du capitaine"></canvas><div id="menu" hidden></div>
     <canvas id="volume" tabindex="0" role="img" aria-label="Plan installé en trois dimensions" aria-describedby="aide-volume" hidden></canvas>
@@ -308,11 +298,19 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
       <span class="doux" id="aide-volume">Glisser ou flèches · Maj pour le roulis</span>
     </div>
     <div class="zoom"><div id="etages" class="ligne" hidden><button type="button" data-etage="-1" aria-label="Étage du dessous">▼</button><span></span><button type="button" data-etage="1" aria-label="Étage du dessus">▲</button></div><button type="button" data-zoom="-" aria-label="Dézoomer">−</button><button type="button" data-zoom="+" aria-label="Zoomer">+</button><button type="button" data-zoom="0">Tout voir</button></div></div>
-  <aside class="cote" id="cote-bord"><div id="panneau-commandement"><nav class="onglets" id="onglets" aria-label="Services du bord"></nav><div class="bloc" id="panneau"><div id="bandeau" role="heading" aria-level="2"></div></div>
+  <aside class="cote" id="cote-bord"><div id="panneau-commandement"><div class="bloc" id="panneau"><div id="bandeau" role="heading" aria-level="2"></div></div>
     <output id="reponse-navigation" class="bloc prose" style="max-height:8rem" hidden></output>
-    <form class="saisie"><input aria-label="Commande" placeholder="Saisir une commande" autocomplete="off"><button type="submit">Envoyer</button></form>
+    <form class="saisie"><input aria-label="Commande" placeholder="Commande du bord · aide" autocomplete="off"><button type="submit">Envoyer</button></form>
   </div></aside>
-  <div class="bas"><div class="bloc" id="decision"></div><div class="bloc"><h2>Fil du bord</h2><div class="fil" id="fil" role="log"></div></div></div>
+  <section class="bas" id="liaison" aria-label="Messages du bord">
+    <div id="voies">
+      <button id="voie-reponse" aria-pressed="true" aria-controls="decision">Dernière réponse</button>
+      <button id="voie-fil" aria-pressed="false" aria-controls="journal-bord">Fil du bord</button>
+      <button id="agrandir-fil" aria-pressed="false" aria-label="Agrandir les messages" title="Agrandir les messages"></button>
+    </div>
+    <div class="bloc" id="decision"></div>
+    <div class="bloc" id="journal-bord" hidden><div class="fil" id="fil" role="log"></div></div>
+  </section>
 </main>
 <main id="scene" class="ecran" hidden>
   <div class="vue" id="vueScene"></div>
@@ -334,6 +332,8 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
     <div class="bloc" id="propositions"></div><div class="bloc"><h2>Journal de passerelle</h2><div class="fil" id="filCombat" role="log"></div></div></section>
   <section class="panneaux" id="panneaux"></section>
 </main>
+  </div>
+</div>
 <script src="/rendu.js"></script>
 <script src="/personnages.js"></script>
 <script src="/illustrations.js"></script>
@@ -350,6 +350,7 @@ input[data-volume-musique]{width:88px;padding:0;cursor:pointer;accent-color:#eeb
 <script src="/musique.js"></script>
 <script src="/accueil.js"></script>
 <script src="/organisation.js"></script>
+<script src="/pupitre.js"></script>
 <script src="/jeu.js"></script>
 </body>
 </html>
