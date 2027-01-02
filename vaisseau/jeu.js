@@ -38,6 +38,16 @@ function mesurer(donnees) {
   mesuresVol.push({reception_ms: performance.timeOrigin + performance.now(), ...donnees});
   if (mesuresVol.length > 200) mesuresVol.shift();
 }
+// Un événement communiqué n'est pas nécessairement la cause du solde.
+// Ne pas en déduire une rencontre inconnue ni republier le récit de l'ordre.
+function interruption(e, avant) {
+  const recus = e.evenements.filter(x => x.pause).map(x => x.type);
+  const question = avant && e.scene?.question && e.scene.question.texte !== avant.scene?.question?.texte;
+  const motif = e.perimee ? "périmée" : e.refus || e.avance_refusee ? "refus"
+    : e.avance?.restantes ? "avance partielle" : recus.length ? "alerte reçue"
+    : question ? "question reçue" : null;
+  return {motif, evenements_pause:recus, cause_attestee:e.avance_refusee || (e.avance && e.refus) ? "refus" : null};
+}
 function prevision(e) {
   if (e.organisation?.arrivee != null) return {source: "DT.position", jour: e.organisation.arrivee};
   if (e.mission) return {source: "échéance mission.duree", jour: e.jour + e.mission.duree - e.mission.jours};
@@ -116,13 +126,9 @@ async function envoyer(d, suite, saisie, automatique) {
   if (automatique && automatique === intentionTemps && e.avance && !e.perimee) {
     cadence.confirmer(e.avance.jouees, fin - depart);
   }
-  const alerte = e.evenements.some(x => x.pause);
-  const motif = e.perimee ? "périmée" : e.refus ? "refus" : alerte ? "alerte reçue"
-    : e.scene?.question && e.scene.question.texte !== etat.scene?.question?.texte ? "question reçue"
-    : e.avance?.restantes ? "avance partielle" : null;
   mesurer({type:d.type, saisie_ms:performance.timeOrigin+saisie.t, vue:saisie.instant,
     file_ms:depart-saisie.t, aller_retour_ms:fin-depart, ...e.mesure, avant, apres:e.instant,
-    revision:e.revision, cible, ...e.avance, motif, prevision:prevision(e),
+    revision:e.revision, cible, ...e.avance, ...interruption(e, etat), prevision:prevision(e),
     ...(automatique && {debit:automatique === intentionTemps ? cadence.debit(fin) : null, enVolApresArret:automatique !== intentionTemps})});
   ticketTemps = e.ticket_temps;
   if (e.perimee || e.session_temps !== etat.session_temps) {
@@ -231,7 +237,8 @@ function recevoir(e, suite = null) {
     arreterCadence("changement de partie");
   }
   if (!avant) mesurer({type:"ouverture", ...e.mesure, instant:e.instant,
-    ...e.avance, motif:avanceIncertaine, prevision:prevision(e)});
+    revision:e.revision, ...e.avance, ...interruption(e),
+    incertitude:avanceIncertaine, recuAnterieur, prevision:prevision(e)});
   if (e.avance && !changementPartie) {
     recuAnterieur = false;
     avanceRefusee = !!(e.refus || e.avance_refusee);
