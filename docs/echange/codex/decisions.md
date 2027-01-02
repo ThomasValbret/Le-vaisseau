@@ -91,3 +91,9 @@ Choix d'implémentation (pas une nouvelle décision de gameplay) : le fournisseu
 ## Précision du mandat — passerelle Web et bureau
 
 Le responsable demande le raccord de la passerelle à l’interface commune Web et bureau. Il demande de garder le briefing de mission, la rotation à 360 degrés et l’option pour masquer les parois, puis de livrer un paquet jouable. L’usage d’une fenêtre Chromium sur le serveur local et le portage des commandes de caméra dans la page sont les choix techniques du [lot S5](sessions/LV-S5-20261231-A61E-passerelle-commune.md). L’ordre d’intégration reste coordonné par S0.
+
+## LV-S0-20270102-marche · Autorisation du responsable
+
+Le responsable demande de poursuivre avec S2, S3 et S4 le correctif de déplacement de l’équipage et de datation des observations. Il autorise sa fusion dans main après validation indépendante de S1 et réussite de la CI sur la même composition. S0 vérifiera la publication puis livrera le ZIP sans sauvegarde.
+
+S0 coordonne la [recette du quai](sessions/LV-S0-20270102-marche.md) sur #146. Le raccord du planning et la poursuite en vol ont des témoins séparés. Cet ordre de travail ne crée pas de règle de jeu.
