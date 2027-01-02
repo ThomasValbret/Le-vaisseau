@@ -203,7 +203,7 @@ class Entretien(unittest.TestCase):
         self.assertEqual(bilan(c), avant)
 
     def test_refus_sans_debit(self):
-        for motif in ("hors_quai", "hangar", "arret", "retour", "coque", "absent", "pieces", "plan"):
+        for motif in ("hors_quai", "hangar", "arret", "retour", "coque", "absent", "pieces", "coups", "plan"):
             with self.subTest(motif=motif):
                 c = reprendre(self.terre)
                 p = PartieHybride(c)
@@ -220,6 +220,8 @@ class Entretien(unittest.TestCase):
                     d["coque_vol"] = c.vie.get("generation_coque", 0) + 1
                 elif motif == "absent":
                     c.perso["absents"][c.capitaine["nom"]] = {}
+                elif motif == "coups":
+                    d["coups"] = {"coque": -1}
                 elif motif == "pieces":
                     OB.consommer(c, "composants", OB.nombre(c, "composants") - 3)
                     c.bord3d.prendre("composants", .5)

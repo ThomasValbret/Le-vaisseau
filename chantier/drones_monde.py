@@ -42,8 +42,8 @@ def preparer(c):
             fiche = registre[uid]
             if fiche.get("statut") == "bord":
                 # JSON a séparé les deux références. Le registre fait foi.
-                plan = fiche.get("plan") or brut
-                if plan.get("id", uid) == uid:
+                plan = fiche.get("plan", brut)
+                if isinstance(plan, dict) and plan.get("id", uid) == uid:
                     plan["id"] = uid
                     fiche["plan"] = plans[i] = plan
             continue
@@ -90,14 +90,22 @@ def au_port(c, uid=None, n=None):
     # affectation 3D ni vol. Cela ne lui crée aucune capacité de lancement.
     if (d.get("hangar") is not None or "coque_vol" in d) and not _hangar(c, d):
         raise Interdit("Le hangar de ce drone est indisponible.")
+    return d, indices[0], lire_plan(d.get("plan"), uid)
+
+
+def lire_plan(brut, uid):
+    """Même validation à l'affichage du devis et à l'exécution."""
+    from .vaisseau import Interdit
     try:
-        if d["plan"].get("id", uid) != uid:
+        if brut.get("id", uid) != uid:
             raise ValueError
-        plan = Plan.importer(d["plan"])
+        plan = Plan.importer(brut)
+        if any(not 0 <= p["etat"] <= 1000 for p in plan.pieces):
+            raise ValueError
         plan.exporter()  # Vérifier aussi les références des pièces avant le devis.
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         raise Interdit("Plan de l'appareil illisible.") from e
-    return d, indices[0], plan
+    return plan
 
 
 def _reparer(plan):
@@ -111,7 +119,10 @@ def _reparer(plan):
 def _entretien(d, plan):
     abime = _reparer(plan)
     reserve = float(plan.drone().reserve)
-    coups = sum(int(n) for n in d.get("coups", {}).values())
+    depenses = d.get("coups") or {}
+    if any(type(n) is not int or n < 0 for n in depenses.values()):
+        raise ValueError("Décompte des tirs invalide.")
+    coups = sum(depenses.values())
     besoin = 1 + coups if abime or coups or d["reserve"] < reserve else 0
     return besoin, reserve
 
@@ -184,6 +195,10 @@ def position(c, d, instant=None):
     if not ancre(d):
         return None
     t = H.instant_du_pas(c) if instant is None else instant
+    # Après la capture, le dernier échantillon de vol reste daté. Le drone
+    # embarqué suit la coque au lieu de poursuivre une trajectoire balistique.
+    if t >= d['instant_vol'] and a_bord(d, c.vie.get('generation_coque', 0)):
+        return RS.etat_cible(c, 'bord', t)
     return RS.etat_a(c, {'p': d['position'], 'v': d['vitesse'], 'instant': d['instant_vol']}, t)
 
 

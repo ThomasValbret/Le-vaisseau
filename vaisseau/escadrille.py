@@ -56,10 +56,8 @@ def _au_hangar(d):
                 continue
             brut = fiche.get("plan")
         try:
-            if brut.get("id", uid) != uid:
-                continue
-            plan = Plan.importer(brut)
-        except (ValueError, KeyError, TypeError, AttributeError):
+            plan = DM.lire_plan(brut, uid)
+        except ValueError:
             continue  # La fiche illisible reste au registre, sans offrir de commande.
         yield i, uid, plan
 
