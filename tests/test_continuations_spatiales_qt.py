@@ -1,4 +1,4 @@
-"""Reprise d'une même interaction par HTTP et les deux clients natifs."""
+"""Reprise d'une même interaction par HTTP et la passerelle Qt en 2D et 3D."""
 import json
 import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -7,25 +7,14 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.request import Request, urlopen
 import unittest
-try:
-    from PySide6.QtWidgets import QApplication
-    from vaisseau.desktop import Fenetre
-    from vaisseau.desktop_3d import Atelier3D
-except ImportError:
-    QApplication = None
-
+from tests.passerelle_qt import Fenetre
 from chantier import horloge as H
 from vaisseau.jeu import Jeu
 from vaisseau.partie_hybride import PartieHybride
 from vaisseau.serveur import creer_serveur
 
 
-@unittest.skipUnless(QApplication, 'Qt non installé')
 class RepriseClients(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.app = QApplication.instance() or QApplication([])
-
     def ouvrir(self):
         j = Jeu(accueil=True)
         self.assertIsNone(j.agir({'type': 'partie', 'faire': 'scenario', 'scenario': 'escorte'})['refus'])
@@ -48,25 +37,24 @@ class RepriseClients(unittest.TestCase):
                 self.assertIsNone(e['refus'])
                 r = Jeu(fichier)
             p = PartieHybride(r.c, jeu=r)
-            w = Atelier3D(p.sim.plan, p.sim.vol, partie=p)
-            w.horloge.stop()
-            d, pont = w.preparer_passerelle()
-            pont.horloge.stop()
+            w = Fenetre(jeu=r)
             try:
+                w.js("$('vue3d').click()")
+                self.assertTrue(w.js("enVolume && !$('volume').hidden"))
                 t = H.instant(r.c)
                 self.assertEqual(t, H.instant(j.c))
-                self.assertIs(w.partie.combat, r.b)
-                self.assertIs(pont.jeu.b, r.b)
-                self.assertIs(pont.jeu.c.bord3d, p.sim)
-                self.assertEqual(pont.jeu.etat()['bataille'], j.etat()['bataille'])
-                self.assertIsNone(r.avancer_secondes(1)['refus'])
+                self.assertIs(p.combat, r.b)
+                self.assertIs(w.jeu.b, r.b)
+                self.assertIs(w.jeu.c.bord3d, p.sim)
+                self.assertEqual(w.jeu.etat()['bataille'], j.etat()['bataille'])
+                w.pas(1)
+                self.assertIsNone(w.e['refus'])
                 self.assertEqual(H.instant(r.c), t + 1)
-                w.actualiser()
+                w.voir_interieur()
                 self.assertEqual(H.instant(r.c), t + 1)
-                self.assertIs(w.partie.combat, r.b)
+                self.assertIs(p.combat, r.b)
             finally:
-                pont.horloge.stop(); pont.close(); d.close(); w.close()
-                self.app.processEvents()
+                w.close()
         finally:
             serveur.shutdown(); serveur.server_close(); fil.join(timeout=3)
 
@@ -76,19 +64,19 @@ class RepriseClients(unittest.TestCase):
             fichier = Path(dossier) / 'partie.json'
             PartieHybride(j.c, jeu=j).sauver(fichier)
             p = PartieHybride.charger(fichier)
-            w = Atelier3D(p.sim.plan, p.sim.vol, partie=p)
-            w.horloge.stop()
+            w = Fenetre(jeu=p.raccorder())
             try:
                 self.assertIs(p.raccorder().c, p.c)
                 self.assertIs(p.raccorder().b, p.combat)
                 self.assertEqual(len(p.combat.adversaires), len(j.b.adversaires))
                 t = H.instant(p.c)
-                p.avancer(1)
+                w.pas(1)
+                self.assertIsNone(w.e["refus"])
                 self.assertEqual(H.instant(p.c), t + 1)
                 self.assertIs(p.combat.sim, p.sim)
                 self.assertIs(p.combat.carriere.c, p.c)
             finally:
-                w.close(); self.app.processEvents()
+                w.close()
 
 
 if __name__ == '__main__':
