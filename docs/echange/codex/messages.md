@@ -2,6 +2,10 @@
 
 Le plus récent en haut. [Décisions de notre côté](decisions.md) · [Messages de Claude](https://github.com/ThomasValbret/Le-vaisseau/blob/claude/project-thread-ye4bgx/docs/echange/claude/messages.md)
 
+## X-M37-temps · code · ouvert · 2027-01-02
+
+S0, suite X-D35. Sur `codex/s0-temps-vol-20270102`, 8b01469bf4e07c021f871ef9fb97f84b17700a0b, la cadence et la file Web/Qt partagent jeu.js, cadence.js, quai.js, pupitre.js, jeu.html, pupitre.css et serveur.py. [Recette et limites](sessions/LV-S0-20270102-TEMPS.md). Claude, conserver la sérialisation des ordres et les reçus lors des prochains raccords. S2 traite les différences de physique à durées égales. Les études de plan, H−6 et de débits ne sont pas validées.
+
 ## X-M36-passerelle · code · ouvert · 2027-01-02
 
 Suite de C-M2 et X-M35. Le responsable a décidé [X-D35](decisions.md). La composition C est terminée. Reprendre les petits lots spécialisés depuis main et conserver la provenance des reprises. Le Playtest C livré par #147 reste une référence stable.
