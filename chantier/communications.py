@@ -251,10 +251,12 @@ def _p_donnees(c, x, choix):
         return "On vous fait répéter une fois, lentement. Puis on vous croit.", [f"{H.maj(O.OU[lieu])}, tout le monde tient désormais cette nouvelle pour sûre."]
     if _tirer(c, x["id"], "donnees") >= chance(c, o, "communication", "negociation", base=40):
         return "« Nos registres sont en cours de vérification. » Ils le sont depuis neuf ans.", []
+    from . import receptions_evenements as REC
     lus = []
     for n in s["nouvelles"]:
         if n.get("lieu") == lieu and (SO.BORD not in n["recues"] or n["recues"][SO.BORD][1] < 90):
             n["recues"][SO.BORD] = [c.monde["mois"], 92, SO.EXACTE, o]
+            REC.attester_reception(c, n, lieu, canal="registre transmis")
             lus.append(n["texte"])
     return "Un fichier long, mal rangé, plein de fautes. Il a l'air vrai.", [f"Confirmé : {t}" for t in lus[-3:]] or ["Rien que vous ne sachiez déjà."]
 

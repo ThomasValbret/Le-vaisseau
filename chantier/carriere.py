@@ -273,9 +273,8 @@ class Carriere:
                 self.noter(texte)
             lieu_ecoute = None if self.mission else self.lieu
             for n, texte in SO.avancer(self.societe, self.monde, self.bord.monde, lieu_ecoute):
-                if n["fait"] is not None:
-                    REC.attester_reception(self, n, lieu_ecoute)
                 if "techno" not in n or self.bord.vue(n["techno"]) != "cachée":
+                    REC.attester_reception(self, n, lieu_ecoute)
                     self.noter(texte)
             if self.choisie and self.choisie["type"] == "depeche" and self.societe["depeches"].get(self.choisie["pli"], {}).get("etat") != "attend":
                 self.choisie = None

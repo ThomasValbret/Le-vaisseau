@@ -6,7 +6,6 @@ from pathlib import Path
 
 from societe import ecrans as E
 from societe import querelles as QU
-from societe import reseau as SO
 from societe import sillages as SI
 from societe.catalogue import FACTION, LIEUX, OU, org, trouver
 from objets import configurations as CF
@@ -314,9 +313,8 @@ def ecran_monde(c):
         lignes.append("  L'époque, depuis le départ : " + ", ".join(f"{MONDE[k]} {v:+.0f}" for v, k in ere) + ".")
     camps = sorted(c.bord.monde.camps().items(), key=lambda x: -x[1])
     lignes.append(f"  Camp porté par l'époque : {camps[0][0]}. En recul : {camps[-1][0]}." if ere else "  Aucun camp ne domine encore.")
-    lignes += ["", "Derniers faits connus du bord, avec leur fiabilité (pourquoi N remonte aux causes) :"]
-    connus = [(n, v) for n in m["faits"][-60:] if (v := SO.vu_du_bord(c.societe, m, n))]
-    lignes += [f"  [{n['id']}] {H.date(n['mois'])}, {v[1]} %. {v[0]}" for n, v in connus[-12:]]
+    lignes += ["", "Versions reçues au bord · pourquoi N suit les renvois reçus"]
+    lignes += REC.faits_recus(c)
     return "\n".join(lignes)
 
 
@@ -981,17 +979,9 @@ def executer(c, ligne, *, propager_refus_choix=False):
             nom = c.nommer(argument(), " ".join(args[1:]))
             return c, f"{nom} : {C.POSTES[args[0]]['nom'].lower()}.", True
         if cmd == "pourquoi":
-            n = nombre()
-            if not 0 <= n < len(c.monde["faits"]):
-                raise Interdit("Ce fait n'existe pas. Tapez monde.")
-            vu = SO.vu_du_bord(c.societe, c.monde, H.fait(c.monde, n))
-            if not vu:
-                raise Interdit("Le bord n'a rien entendu de tel. Tapez monde.")
-            if vu[0] != H.texte(c.monde, H.fait(c.monde, n)) or vu[1] < SO.CROIRE:
-                return c, f"[{n}] {vu[0]}\n  Fiabilité {vu[1]} % : trop peu pour remonter aux causes. Il faut une meilleure source.", True
-            return c, "\n".join(H.pourquoi(c.monde, n)), True
+            return c, "\n".join(REC.faits_recus(c, fait=nombre())), True
         if cmd == "nouvelles":
-            return c, E.nouvelles(c.societe, c.monde), True
+            return c, "\n".join(REC.faits_recus(c)), True
         if cmd == "flux":
             return c, E.flux(c.societe, c.monde, c.lieu), True
         if cmd == "evenements":
