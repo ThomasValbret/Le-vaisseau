@@ -56,7 +56,7 @@ function afficherAtelier() {
 function appareilAuHangar(d, aQuai) {
   // Avant l’entretien par identité, la table ne donnait que le numéro d’atelier.
   const cible = d.id == null ? {n: d.n} : {id: d.id, n: d.n};
-  const nom = d.nom + " · " + pct(d.etat);
+  const nom = [d.nom, d.id, pct(d.etat)].filter(v => v != null).join(" · ");
   const devis = d.entretien;
   let service = null;
   if (devis === 0) service = el("span", {className: "doux", textContent: "Entretien à jour"});
