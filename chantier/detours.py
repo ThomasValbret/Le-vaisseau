@@ -8,12 +8,13 @@ from math import ceil, exp
 
 from . import bord3d as B3
 from . import evasion as EV
+from . import horloge as H
 from . import longues as LG
 from . import navigation as NAV
 from . import propulsions as PR
 from . import puits as PU
 from . import transferts as TF
-from .spatial3d import add, cross, dot, mul, norme, sub, unit
+from .spatial3d import add, cross, dot, mul, norme, qrot, sub, unit
 from .vaisseau import Interdit
 
 JOUR = 86400.0
@@ -82,9 +83,10 @@ def en_vol(c, sans_route=False):
     return bool(c.mission) and getattr(c, "bord3d", None) is not None and (sans_route or "arrivee" in solaire) and bool(solaire.get("vol_solaire")) and not B3.au_port(c)
 
 
-def _pilote(c):
+def _pilote(c, *, preparer=True):
     """(solaire, a, port à telle seconde, ergol, tonnes par seconde de poussée, tonnes de cet ergol), ou None sans moteur."""
-    B3._garder_appoint(c)
+    if preparer:
+        B3._garder_appoint(c)
     sim, solaire = c.bord3d, c.vie["solaire"]
     a = min(B3.acceleration_disponible(c), B3._supportable(c)) * B3.PLEIN
     moteurs = [x for x in sim.vol.propulseurs if x.source not in sim.eteints]
@@ -251,8 +253,7 @@ def prevoir(c, dire_retard=True):
         fin = _arrivee(solaire) + B3._descente(solaire) + solaire.get("quai", 0) * JOUR
     else:
         return None
-    minute = (c.vie.get("quarts") or {}).get("minute", 0)
-    reste = max(1, ceil((fin - float(solaire["secondes"]) + minute * 60) / JOUR))
+    reste = max(1, ceil((fin - float(solaire["secondes"]) + H.dans_le_jour(c)) / JOUR))
     c.mission["duree"] = c.mission["jours"] + reste
     if voyage and voyage.get("but", "arrivee") == "arrivee":
         voyage["jours"] = reste
@@ -320,21 +321,23 @@ def position(c):
     """
     if not en_vol(c):
         return None
-    pilote, solaire = _pilote(c), c.vie["solaire"]
+    pilote, solaire = _pilote(c, preparer=False), c.vie["solaire"]
     jour0 = float(solaire.get("jour0") or c.jour)
     t, p, v = float(solaire["secondes"]), tuple(solaire["position"]), tuple(solaire["vitesse"])
     but = cible if "passage" in solaire else None
-    fin = max(solaire["arrivee"], t + 60.0)
+    fin = solaire["arrivee"]
     dist, vitesse, _ = B3._rendez_vous(c)
-    r = {"distance": dist, "vitesse": vitesse, "arrivee": jour0 + ((_arrivee(solaire) if but else fin) + B3._descente(solaire)) / JOUR, "ergols": {k: n / 1000 for k, n in c.bord3d.vol.ergols.items() if n > 0},
+    r = {"distance": dist, "vitesse": vitesse, "arrivee": jour0 + (_arrivee(solaire) + B3._descente(solaire)) / JOUR, "ergols": {k: n / 1000 for k, n in c.bord3d.vol.ergols.items() if n > 0},
          "trace": [(jour0 + x[0] / JOUR, tuple(x[1:])) for x in solaire.get("trace", ())], "route": [], "but": solaire["passage"]["nom"] if but else None}
-    avant = dict(solaire)
-    guide = B3._guidage(c) if pilote else None
-    solaire.clear()
-    solaire.update(avant)   # regarder ne change rien au vol
-    pousse = guide and norme(guide[1]) / 9.80665 >= B3.poussee_mini(c)
+    # Le guidage peut changer de régime ou d'étape. Lire la dernière
+    # accélération propre dans le repère solaire sans commander le pilote.
+    vol = c.bord3d.vol
+    acceleration = qrot(vol.attitude, vol.acceleration)
+    pousse = pilote and norme(acceleration) / B3.G >= B3.poussee_mini(c)
     _, vport = B3._port(c, c.mission["contenu"]["vers"], jour0 + t / JOUR)
-    r["phase"] = "moteurs coupés" if float(solaire.get("coupe") or 0.0) > t else "sur l'erre" if not pousse else "montée en spirale" if solaire.get("spirale") or (solaire.get("evasion") or {}).get("sens") == 1 else "descente en spirale" if solaire.get("evasion") else "poussée au plus près de la planète" if solaire.get("plongee") else "poussée en tournant autour du Soleil" if solaire.get("longue") else "freinage" if dot(guide[1], sub(v, tuple(vport))) < 0 else "accélération"
+    r["phase"] = "moteurs coupés" if float(solaire.get("coupe") or 0.0) > t else "sur l'erre" if not pousse else "montée en spirale" if solaire.get("spirale") or (solaire.get("evasion") or {}).get("sens") == 1 else "descente en spirale" if solaire.get("evasion") else "poussée au plus près de la planète" if solaire.get("plongee") else "poussée en tournant autour du Soleil" if solaire.get("longue") else "freinage" if dot(acceleration, sub(v, tuple(vport))) < 0 else "accélération"
+    if fin <= t:
+        return r   # aucune route future à tracer avant la prochaine révision
     if pilote and solaire.get("plongee"):
         r["route"] = _autour(c, solaire, jour0, t, pilote)
     elif pilote and solaire.get("evasion"):
@@ -381,10 +384,21 @@ def dire_vol(c, vol=None):
     vol = vol or position(c)
     if not vol:
         return None
-    n = (vol["arrivee"] - c.jour - (c.vie.get("quarts") or {}).get("minute", 0) / 1440)
+    secondes = round((vol["arrivee"] - H.date(c)) * JOUR)
+    if secondes <= 0:
+        annonce = "arrivée à réévaluer"
+    elif secondes < 60:
+        annonce = f"arrivée estimée dans {secondes} s"
+    elif secondes < 3600:
+        annonce = f"arrivée estimée dans {round(secondes / 60)} min"
+    elif secondes < JOUR:
+        annonce = f"arrivée estimée dans {round(secondes / 3600)} h"
+    else:
+        jours = secondes / JOUR
+        annonce = f"arrivée estimée dans {_nombre(jours)} jour{'s' * (jours >= 2)}"
     gaz = ", ".join(f"{_nombre(x)} t {PR.nom_carburant(k)}" for k, x in vol["ergols"].items())
     return (f"{vol['phase']}, " + (f"en route pour {vol['but']}, " if vol["but"] else "") + f"à {PR._millions(vol['distance'] / PR.UA)} du port ({c.mission['contenu']['vers']}), {vol['vitesse'] / 1000:.1f} km/s par rapport à lui".replace(".", ",")
-            + ", arrivée dans " + (f"{_nombre(n)} jour{'s' * (n >= 2)}" if n >= 1 else f"{max(1, round(n * 24))} h") + (f" ; il reste {gaz}" if gaz else ""))
+            + ", " + annonce + (f" ; il reste {gaz}" if gaz else ""))
 
 
 def _nombre(x):
