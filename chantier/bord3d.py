@@ -390,22 +390,26 @@ def _garder_appoint(c):
             (c.vie.get("solaire") or {}).pop("arrivee", None)
 
 
-def _lance(c):
+def _lance(c, *, inscrire=True):
     """(m/s que l'appoint doit encore donner, ses propulseurs) pendant l'élan du départ, sinon (0, [])."""
     solaire, sim = c.vie.get("solaire") or {}, c.bord3d
     prevu = ((c.mission or {}).get("plan") or {}).get("lance")
     if not prevu or solaire.get("lance") is False:
         return 0.0, []
     kg = sim.vol.ergols.get(prevu["carburant"], 0.0)
-    if "lance" not in solaire:
-        solaire["lance"] = max(0.0, kg - prevu["tonnes"] * 1000) if float(solaire.get("secondes") or 0.0) < 3600.0 else False
+    seuil = solaire.get("lance")
+    if seuil is None:
+        seuil = max(0.0, kg - prevu["tonnes"] * 1000) if float(solaire.get("secondes") or 0.0) < 3600.0 else False
+        if inscrire:
+            solaire["lance"] = seuil
     types = PR.PROPULSIONS[c.mission["plan"]["appoint"]]["tuiles"]
     jets = [p for p in sim.vol.propulseurs if p.source in sim.machines and sim.machines[p.source].objet.type in types]
-    reste = kg - solaire["lance"] if solaire["lance"] is not False else 0.0
+    reste = kg - seuil if seuil is not False else 0.0
     ejection = max((p.ejection for p in jets), default=0.0)
     elan = ejection * log(sim.vol.masse / (sim.vol.masse - reste)) if ejection and reste > 0 else 0.0
     if elan < 1.0 or solaire.get("file") or solaire.get("finit") or float(solaire.get("secondes") or 0.0) > 2 * 86400.0 or not any(sim.machines[p.source].service > 0 for p in jets):
-        solaire["lance"] = False   # donné, inutile, ou le moteur ne répond pas : le moteur de route fait le reste
+        if inscrire:
+            solaire["lance"] = False   # donné, inutile, ou le moteur ne répond pas : le moteur de route fait le reste
         return 0.0, []
     return elan, jets
 
@@ -424,7 +428,7 @@ def acceleration_disponible(c):
     # Un réacteur usé pendant des mois sur l'erre donnera moins au freinage : on le lit avant d'en avoir besoin.
     partage = sim.part_prevue()
     force = (0.0, 0.0, 0.0)
-    lance = {p.source for p in _lance(c)[1]}   # l'élan du départ ne dure pas : la route se calcule sans lui
+    lance = {p.source for p in _lance(c, inscrire=False)[1]}   # l'élan du départ ne dure pas : la route se calcule sans lui
     for p in sim.vol.propulseurs:
         if p.source in sim.eteints or p.source in lance or sim.vol.ergols.get(p.carburant, 0) <= 0 or norme(p.axe) < 1e-9:
             continue

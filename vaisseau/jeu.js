@@ -31,12 +31,22 @@ const controleTemps = faire => ({type: "controle_temps", faire});
 const avanceManuelle = d => d.type === "bataille" && d.action === "avancer"
    || d.type === "ligne" && /^(jours|finir)(\s|$)/i.test(d.ligne.trim());
 const cadence = new Cadence();
-let priseEnCours = false, avanceRefusee = false;
+let priseEnCours = false, avanceRefusee = false, recuAnterieur = false;
 // Journal local borné, sans texte des ordres, identités, tickets ou vérités cachées.
 const mesuresVol = window.mesuresVol = [];
 function mesurer(donnees) {
   mesuresVol.push({reception_ms: performance.timeOrigin + performance.now(), ...donnees});
   if (mesuresVol.length > 200) mesuresVol.shift();
+}
+// Un événement communiqué n'est pas nécessairement la cause du solde.
+// Ne pas en déduire une rencontre inconnue ni republier le récit de l'ordre.
+function interruption(e, avant) {
+  const recus = e.evenements.filter(x => x.pause).map(x => x.type);
+  const question = avant && e.scene?.question && e.scene.question.texte !== avant.scene?.question?.texte;
+  const motif = e.perimee ? "périmée" : e.refus || e.avance_refusee ? "refus"
+    : e.avance?.restantes ? "avance partielle" : recus.length ? "alerte reçue"
+    : question ? "question reçue" : null;
+  return {motif, evenements_pause:recus, cause_attestee:e.avance_refusee || (e.avance && e.refus) ? "refus" : null};
 }
 function prevision(e) {
   if (e.organisation?.arrivee != null) return {source: "DT.position", jour: e.organisation.arrivee};
@@ -64,10 +74,14 @@ async function reprendreEtat() {
     sessionStorage.removeItem(depart);
     suivreFile(e.session_temps);
   } catch {}
-  if (recu && !e.avance && !e.accueil) avanceIncertaine = "actualisation en cours d’avance";
-  if (!e.avance?.restantes && !recu?.suite?.restantes) garderRecu(null);
+  if (recu && !e.avance && !e.accueil) {
+    if (recu.confirme) recuAnterieur = true;
+    else avanceIncertaine = "réponse non retrouvée après actualisation";
+  }
   choixCombat = e.choix || null;
   recevoir(e, e.avance ? recu?.suite : null);
+  // Une suite terminée n'a plus de solde, même si sa demande en avait un.
+  garderRecu(derniereAvance?.restantes ? {...recu, confirme:true} : null);
 }
 let fileCommandes = 0, enFile = 0, transmis = 0;
 // Deux compteurs privés de cette fenêtre, sans argument ni réémission.
@@ -112,13 +126,9 @@ async function envoyer(d, suite, saisie, automatique) {
   if (automatique && automatique === intentionTemps && e.avance && !e.perimee) {
     cadence.confirmer(e.avance.jouees, fin - depart);
   }
-  const alerte = e.evenements.some(x => x.pause);
-  const motif = e.perimee ? "périmée" : e.refus ? "refus" : alerte ? "alerte reçue"
-    : e.scene?.question && e.scene.question.texte !== etat.scene?.question?.texte ? "question reçue"
-    : e.avance?.restantes ? "avance partielle" : null;
   mesurer({type:d.type, saisie_ms:performance.timeOrigin+saisie.t, vue:saisie.instant,
     file_ms:depart-saisie.t, aller_retour_ms:fin-depart, ...e.mesure, avant, apres:e.instant,
-    revision:e.revision, cible, ...e.avance, motif, prevision:prevision(e),
+    revision:e.revision, cible, ...e.avance, ...interruption(e, etat), prevision:prevision(e),
     ...(automatique && {debit:automatique === intentionTemps ? cadence.debit(fin) : null, enVolApresArret:automatique !== intentionTemps})});
   ticketTemps = e.ticket_temps;
   if (e.perimee || e.session_temps !== etat.session_temps) {
@@ -127,8 +137,10 @@ async function envoyer(d, suite, saisie, automatique) {
     arreterCadence("changement de contexte");
   }
   recevoir(e, suite);
-  if ((recu && (!derniereAvance?.restantes || e.perimee || !e.avance))
-      || e.session_temps !== saisie.session) garderRecu(null);
+  if (recu || e.session_temps !== saisie.session) {
+    const relisible = e.avance && !e.perimee && e.session_temps === saisie.session && derniereAvance?.restantes;
+    garderRecu(relisible ? {...recu, confirme:true} : null);
+  }
   return !e.perimee;
 }
 function demander(d, acquerir = avanceManuelle(d), suite = null, automatique = null) {
@@ -213,6 +225,7 @@ function recevoir(e, suite = null) {
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {
     notes.length = 0;
+    recuAnterieur = false;
     $("incertitude").hidden = true;
     choixCombat = null;
     tactiqueSeule = interieurSeul = false;
@@ -224,8 +237,10 @@ function recevoir(e, suite = null) {
     arreterCadence("changement de partie");
   }
   if (!avant) mesurer({type:"ouverture", ...e.mesure, instant:e.instant,
-    ...e.avance, motif:avanceIncertaine, prevision:prevision(e)});
+    revision:e.revision, ...e.avance, ...interruption(e),
+    incertitude:avanceIncertaine, recuAnterieur, prevision:prevision(e)});
   if (e.avance && !changementPartie) {
+    recuAnterieur = false;
     avanceRefusee = !!(e.refus || e.avance_refusee);
     const jouees = (suite?.jouees || 0) + e.avance.jouees;
     derniereAvance = suite ? {...suite, jouees, restantes: suite.demandees - jouees} : e.avance;
@@ -383,6 +398,7 @@ function afficherAccueil() { Salon.afficherAccueil(); }
 function afficher() {
   const avance = derniereAvance, partielle = $("avance-partielle");
   const texteAvance = avanceIncertaine != null ? `Avance sans confirmation (${avanceIncertaine}). Consultez l'heure du serveur avant de la redemander.`
+    : recuAnterieur ? "Dernière avance confirmée. Reçu antérieur indisponible pour cette révision."
     : avance ? `${avanceRefusee ? "Refus · " : ""}${avance.demandees} s demandées · ${avance.jouees} s jouées · ${avance.restantes} s restantes` : "";
   afficherDebit(performance.now());
   $("compteur").hidden = (!texteAvance && !vitesse) || !!etat?.accueil;
