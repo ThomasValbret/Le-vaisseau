@@ -60,6 +60,7 @@ from objets.atelier import Plan
 from objets.catalogue import OBJETS, sues
 from objets.drones import Refus
 from societe import arsenal as SA
+from societe import ecrans as ecrans_societe
 
 from . import arsenal, escadrille, espace, missiles, ondes, passerelle, quai, scenarios
 from . import exercices as EX
@@ -506,6 +507,15 @@ class Jeu:
             return self._repondre(ligne)
         if ligne.split()[:1] == ["quitter"]:
             raise Interdit("Fermez simplement la page.")
+
+        # Une lecture du monde répond dans la console du titulaire. La transformer
+        # en dialogue daterait à nouveau un texte à chaque ouverture de la fiche.
+        # Laisser d'abord les scènes en cours interpréter leurs propres réponses.
+        if mots and (mots[0] in ecrans_societe.LISTES or mots[0] in ecrans_societe.FICHES
+                     or mots[0] in ("monde", "nouvelles", "flux", "carte", "pourquoi", "confidences")):
+            _, texte, _ = I.executer(self.c, ligne)
+            self._ecrire(texte, notice=False)
+            return
 
         reponse = simplifier(ligne).split()
         if (point := PP.point(self.c)) and reponse and reponse[0] in PP.REPONSES:
