@@ -72,7 +72,6 @@ from .continuations import LecteurContinu, commande_directe, contexte as context
 from .interface import simplifier
 from .moteur import OrdreInvalide
 from .pesee import Pesee
-from .sauvegarde import equiper
 from .section import CONSIGNES, ORDRES
 
 MINUTES_MAX, SECONDES_MAX = 2880, 120
@@ -548,9 +547,11 @@ class Jeu:
     def _armer(self):
         """(tuiles de tourelle, missiles en soute, technologies, titres, ce que le capitaine a choisi, missiles dessinés à bord)."""
         d = self.c.exporter(avec_activite=False)
-        options, sues, titres = equiper(d)[1], espace.connues(d), SA.titres(self.c.societe, SA.BORD)
+        # La réserve existe aussi à quai sans équipage. Aucun exercice à construire.
+        total = MU.etat(self.c)["missiles"]
+        sues, titres = espace.connues(d), SA.titres(self.c.societe, SA.BORD)
         # On monte sur les emplacements installés, pas seulement ceux prêts à tirer.
-        return len(TU.supports_bord(self.c)), options["missiles"], sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
+        return len(TU.supports_bord(self.c)), total, sues, titres, espace.armement(d), missiles.propres(d, sues, titres)
 
     def _vitrine_armes(self):
         nombre, total, sues, titres, voulu, siens = self._armer()
