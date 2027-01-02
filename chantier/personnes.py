@@ -294,14 +294,18 @@ def reste_a_decouvrir(fiche):
 def decouvertes(c, fiche, destinataire=None):
     """Découvertes institutionnelles et confidences reçues par ce capitaine.
 
-    Les entrées institutionnelles héritées restent lisibles. Un ancien
-    renseignement médical sans destinataire ne gagne pas de destinataire.
+    Une adresse personnelle reste privée même si son libellé a disparu.
+    Seules les entrées institutionnelles héritées se lisent sans adresse.
     """
     from . import identifiants as IDS
     identifiant = IDS.personne(c, destinataire)
-    return [d for d in fiche["decouvert"]
-            if ("destinataire" not in d and d["sujet"] != "sante")
-            or (identifiant is not None and d.get("destinataire_id") == identifiant)]
+    def accessible(d):
+        if "destinataire_id" in d or "destinataire" in d:
+            return identifiant is not None and d.get("destinataire_id") == identifiant
+        return (d["sujet"] != "sante" and d["sujet"] not in CONFIDENCES
+                and d.get("origine") not in ("observation_officier", "rapport_officier"))
+
+    return [d for d in fiche["decouvert"] if accessible(d)]
 
 
 def _fiche_connue(c, fiche, destinataire=None):

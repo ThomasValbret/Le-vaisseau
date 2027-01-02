@@ -1,4 +1,5 @@
 """Des preuves aux réactions individuelles, puis à une confidence éventuelle."""
+import json
 import unittest
 from copy import deepcopy
 from unittest.mock import patch
@@ -184,6 +185,43 @@ class Biographies(unittest.TestCase):
         self.assertNotIn(texte, interface.ecran_dossier(r, "Lin"))
         self.assertFalse(TEM.documents_prives(r, "confidences"))
         self.assertNotIn("Avis ultérieur privé", interface.ecran_dossier(r, "Lin"))
+
+    def test_dossier_sans_libelle_apres_releve(self):
+        c = Carriere(10)
+        sujets = ("parcours", "valeurs", "dispositions", "traits")
+        for sujet in sujets:
+            self.assertTrue(PE.decouvrir(c, "Lin", sujet))
+        fiche = c.equipage["Lin"]
+        for d in fiche["decouvert"]:
+            del d["destinataire"]  # le libellé a disparu, l'identité est intacte
+        c = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        citations = dossiers.lisible(c, "Lin")["decouvert"]
+        self.assertEqual([x["sujet"] for x in citations], list(sujets))
+        self.assertTrue(TEM.documents_prives(c, "confidences"))
+        avant = deepcopy(c.equipage["Lin"]["decouvert"])
+        c.succeder("Tomas", "retraite")
+        r = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        self.assertFalse(TEM.documents_prives(r, "confidences"))
+        self.assertFalse(dossiers.lisible(r, "Lin")["decouvert"])
+        for x in citations:
+            self.assertNotIn(x["texte"], interface.ecran_dossier(r, "Lin"))
+        self.assertEqual(r.equipage["Lin"]["decouvert"], avant)
+
+    def test_confidences_non_attribuees_et_dossier_institutionnel(self):
+        c = Carriere(10)
+        for sujet in ("parcours", "dispositions", "valeurs", "sante"):
+            self.assertTrue(PE.decouvrir(c, "Lin", sujet))
+        self.assertTrue(PE.decouvrir(c, "Lin", "traits", "Maud", observation_officier=True))
+        for d in c.equipage["Lin"]["decouvert"]:
+            del d["destinataire"], d["destinataire_id"]
+        public = PE.decouvrir(c, "Lin", "constitution")
+        self.assertTrue(public)
+        c.succeder("Tomas", "retraite")
+        r = Carriere.importer(json.loads(json.dumps(c.exporter())))
+        avant = deepcopy(r.equipage["Lin"]["decouvert"])
+        self.assertEqual([d["texte"] for d in dossiers.lisible(r, "Lin")["decouvert"]], [public])
+        self.assertEqual(r.equipage["Lin"]["decouvert"], avant)
+        self.assertFalse(TEM.documents_prives(r, "confidences"))
 
     def test_demande_personnelle_et_reponse_ne_changent_pas_de_titulaire(self):
         c = Carriere("parole")
