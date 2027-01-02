@@ -1,5 +1,9 @@
 import argparse
 import secrets
+import subprocess
+import sys
+
+from . import lancement
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
@@ -11,7 +15,9 @@ from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 
 def arguments():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
-    a.add_argument("--client", choices=("web", "bureau"), help="afficher la même passerelle dans le navigateur (par défaut) ou dans une fenêtre Qt")
+    groupe = a.add_mutually_exclusive_group()
+    groupe.add_argument("--choisir", action="store_true", help="redemander où jouer, même avec une préférence")
+    groupe.add_argument("--client", choices=lancement.HOTES, help="afficher la même passerelle dans le navigateur ou dans une fenêtre Qt")
     a.add_argument("--partie", metavar="FICHIER", help="sauvegarde de carrière à reprendre")
     a.add_argument("--graine", help="graine proposée pour générer le monde. Par défaut, parole pour la carrière et tirage au sort pour les exercices")
     a.add_argument("--combat", action="store_true", help="exercice de combat hors carrière, dans le terminal")
@@ -35,30 +41,46 @@ def main():
     a = arguments()
     o = a.parse_args()
     exercice = o.combat or o.abordage or o.assaut or o.plan is not None
-    if exercice and (o.partie or o.client):
+    if exercice and (o.partie or o.client or o.choisir):
         a.error("Les exercices hors carrière se lancent séparément.")
     if not exercice:
         if o.vaisseau:
             a.error("--vaisseau est réservé aux exercices hors carrière.")
         if o.client == "bureau" and o.sans_navigateur:
             a.error("--sans-navigateur est réservé à l'affichage Web.")
-        from .jeu import Jeu
-        try:
-            jeu = Jeu(o.partie, o.graine or "parole", accueil=not o.partie, choisir_monde=True)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
-            a.error(f"Reprise impossible pour {o.partie}. {erreur}")
-        try:
+        if o.choisir and o.sans_navigateur:
+            a.error("--choisir ne s'utilise pas avec --sans-navigateur.")
+        if not o.client:
+            o.client = "web" if o.sans_navigateur else lancement.choisir(o.choisir)
+            if not o.client:
+                return 0
             if o.client == "bureau":
+                from outils import lancer_qt
                 try:
-                    from .bureau_qt import lancer
-                except ImportError as erreur:
-                    a.error(f"Qt WebEngine indisponible ({erreur}). Lancez Bureau ou installez "
-                            "les dépendances avec python -m pip install -r requirements-qt.txt")
-                return lancer(jeu, o.port)
-            from .serveur import lancer
-            return lancer(port=o.port, ouvrir=not o.sans_navigateur, jeu=jeu)
+                    python = lancer_qt.choisir_python()
+                    if not python:
+                        lancement.memoriser(None)
+                        return 0
+                    if python != sys.executable:
+                        # Seul l'interpréteur qui ouvre la fenêtre crée le jeu.
+                        args = ["--client", "bureau", "--port", str(o.port)]
+                        if o.partie:
+                            args.extend(["--partie", o.partie])
+                        if o.graine:
+                            args.extend(["--graine", o.graine])
+                        return subprocess.call([python, "-m", "vaisseau", *args])
+                except (OSError, subprocess.CalledProcessError) as erreur:
+                    if lancement.preference() == "bureau":
+                        try:
+                            lancement.memoriser(None)
+                        except OSError:
+                            pass
+                    a.error(f"Préparation de Qt impossible ({erreur}). Relancez avec --choisir.")
+        try:
+            with lancement.session():
+                return ouvrir_carriere(o, a)
         except OSError as erreur:
-            a.error(f"Impossible d’ouvrir le serveur local ({erreur}). Essayez --port 0.")
+            a.error(f"Impossible d’ouvrir Le Vaisseau. {erreur}")
     bord = None
     if o.vaisseau:
         try:
@@ -93,6 +115,23 @@ def main():
         except SauvegardeIllisible as erreur:
             a.error(str(erreur))
         lancer(port=o.port, ouvrir=not o.sans_navigateur, fichier=fichier)
+
+
+def ouvrir_carriere(o, a):
+    from .jeu import Jeu
+    try:
+        jeu = Jeu(o.partie, o.graine or "parole", accueil=not o.partie, choisir_monde=True)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
+        a.error(f"Reprise impossible pour {o.partie}. {erreur}")
+    if o.client == "bureau":
+        try:
+            from .bureau_qt import lancer
+        except ImportError as erreur:
+            a.error(f"Qt WebEngine indisponible ({erreur}). Lancez Le Vaisseau ou installez "
+                    "les dépendances avec python -m pip install -r requirements-qt.txt")
+        return lancer(jeu, o.port)
+    from .serveur import lancer
+    return lancer(port=o.port, ouvrir=not o.sans_navigateur, jeu=jeu)
 
 
 if __name__ == "__main__":

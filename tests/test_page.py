@@ -164,7 +164,9 @@ class Serveur(unittest.TestCase):
         self.assertEqual(json.loads(self.demander("GET", "/etat")[1])["instant"], self.jeu.etat()["instant"])
         self.assertIn("jeu.js", self.demander("GET", "/")[1])
         self.assertEqual(self.demander("GET", "/page.html")[0], 404)
-        code, corps = self.demander("POST", "/commande", json.dumps({"type":"ligne", "ligne":"etat"}))
+        etat = json.loads(self.demander("GET", "/etat")[1])
+        commande = dict(type="ligne", ligne="etat", revision=etat["revision"], session_temps=etat["session_temps"])
+        code, corps = self.demander("POST", "/commande", json.dumps(commande))
         self.assertEqual((code, json.loads(corps)["refus"]), (200, None))
 
     def test_refuse_les_autres_sites_et_les_requetes_illisibles(self):

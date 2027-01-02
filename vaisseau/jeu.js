@@ -17,7 +17,7 @@ const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let choixCombat = null, etat, empreinte = null, choisi = null, onglet = "commandement", vitesse = 0, derniere = 1, occupe = false, enfonce = false, attente = false, style = "leche";
 try { style = localStorage.getItem("vaisseau-style") || style; } catch {}
 const gens = {};              // positions affichées
-let tactiqueSeule = false;
+let tactiqueSeule = false, interieurSeul = false;
 let etage = 0, etages = 1, planRecu = null, volumesPlan = {}, premierPlan = true, nomsEtages = [];   // les coordonnées de chantier sont [x, y] ou [x, y, étage]
 const etageDe = c => c[2] || 0, surEtage = c => etageDe(c) === etage, caseIci = (x, y) => etage ? [x, y, etage] : [x, y];
 const VITESSES = [1, 10, 60, 600, 3600, 21600];
@@ -30,16 +30,25 @@ let ticketTemps = null, derniereAvance = null, avanceIncertaine = null, intentio
 const controleTemps = faire => ({type: "controle_temps", faire});
 const avanceManuelle = d => d.type === "bataille" && d.action === "avancer"
    || d.type === "ligne" && /^(jours|finir)(\s|$)/i.test(d.ligne.trim());
+let fileCommandes = 0;
 async function envoyer(d, suite = null) {
   const r = await fetch("/commande", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({...d, plan: empreinte, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
+    body: JSON.stringify({...d, plan: empreinte, revision: etat.revision, session_temps: etat.session_temps, fenetre: fenetreTemps, ticket_temps: ticketTemps})});
   if (!r.ok) throw new Error(`Réponse HTTP ${r.status}`);
   const e = await r.json();
   ticketTemps = e.ticket_temps;
+  if (e.perimee || e.session_temps !== etat.session_temps) {
+    // Les clics encore en file visent la même ancienne situation.
+    fileCommandes++;
+    vitesse = 0;
+  }
   recevoir(e, suite);
+  return !e.perimee;
 }
 function demander(d, acquerir = avanceManuelle(d), suite = null) {
+  const file = fileCommandes;
   requete = requete.then(async () => {
+    if (file !== fileCommandes) return false;
     occupe = true;
     const attenteServeur = setTimeout(() => {
       $("traitement").textContent = d.type === "temps" ? "Le monde évolue…"
@@ -48,10 +57,12 @@ function demander(d, acquerir = avanceManuelle(d), suite = null) {
       $("traitement").hidden = false;
     }, 500);
     try {
-      if (acquerir && !ticketTemps) await envoyer(controleTemps("prendre"));
+      if (acquerir && !ticketTemps) {
+        await envoyer(controleTemps("prendre"));
+        if (!ticketTemps) return false;
+      }
       if (suite && suite !== derniereAvance) return false;
-      await envoyer(d, suite);
-      return true;
+      return await envoyer(d, suite);
     } catch (e) {
       vitesse = 0;
       if (d.type === "temps" || avanceManuelle(d)) {
@@ -84,6 +95,9 @@ function recevoir(e, suite = null) {
   const avant = etat; etat = e; sale = true; if (etages > 1) montrerEtage();
   const changementPartie = avant && avant.session_temps !== e.session_temps;
   if (changementPartie) {
+    notes.length = 0;
+    choixCombat = null;
+    tactiqueSeule = interieurSeul = false;
     onglet = "commandement";
     sectionDemandee = null;
     choisi = null;
@@ -227,10 +241,11 @@ function afficher() {
   const accueil = !!etat.accueil; $("accueil").hidden = !accueil; document.querySelector("header").hidden = accueil;
   if (accueil) { vitesse = 0; for (const id of ["bord", "scene", "combat", "atelier", "systeme", "alentours"]) $(id).hidden = true; return afficherAccueil(); }
   const m = etat.mode, table_ = m === "bord" && ouvert && !!etat.atelier, ciel = m !== "scene" && surCarte && !!etat.carte, pres = m === "bord" && !ciel && surAlentours && !!etat.alentours; $("systeme").hidden = !ciel; $("alentours").hidden = !pres; $("versCarte").hidden = m === "scene"; $("versCarte").textContent = !ciel ? "Carte du système" : m === "bataille" ? "Revenir au combat" : "Revenir à bord"; $("versAlentours").hidden = m !== "bord"; $("versAlentours").textContent = pres ? "Revenir à bord" : "Vue tactique"; $("atelier").hidden = !table_; $("bord").hidden = !(m === "bord" || m === "bataille") || table_ || ciel || pres; $("scene").hidden = m !== "scene"; $("combat").hidden = m !== "bataille" || ciel;
-  if (m !== "bataille") tactiqueSeule = false;
+  if (m !== "bataille") tactiqueSeule = interieurSeul = false;
+  if (interieurSeul) $("combat").hidden = true;
   const agrandir = $("agrandir-tactique");
   agrandir.hidden = m !== "bataille" || ciel;
-  agrandir.textContent = tactiqueSeule ? "Afficher aussi le bord" : "Agrandir la tactique";
+  agrandir.textContent = interieurSeul ? "Voir la tactique" : tactiqueSeule ? "Afficher aussi le bord" : "Agrandir la tactique";
   agrandir.setAttribute("aria-pressed", String(tactiqueSeule));
   if (tactiqueSeule) $("bord").hidden = true;
   const interieur = !$("bord").hidden && !etat.vitrine;
@@ -261,7 +276,7 @@ function afficher() {
   if (ciel) { const b = m === "bataille" ? etat.bataille : null, appel = b ? b.fin ? FINS[b.fin] + "." : b.propositions.length ? "Vos officiers attendent votre accord." : `Un combat est en cours. ${b.adversaire} à ${km(b.distance)}.` : etat.decision?.texte;
     $("carteAlerte").hidden = !appel; maj("carteAlerte", [appel], () => [el("p", {textContent: appel || ""}), bouton(b ? "Revenir au combat" : "Décider", () => basculerCarte(false), {className: "fort"})]); fil("carteFil", b ? b.journal.slice(-40).map(([t, x]) => [`${duree(t)}  ${x}`]) : [...etat.journal.slice(-12).map(t => [t, "doux"]), ...notes.slice(-40)]); return afficherCarte(); }
   if (m === "scene") afficherScene();
-  if (m === "bataille") afficherCombat();
+  if (!$("combat").hidden) afficherCombat();
 }
 
 /* ---------- À bord ---------- */
@@ -840,6 +855,7 @@ const volume = creerVueVolume($("volume"), (visee, point) => {
 });
 function choisirInterieur(troisDimensions) {
   tactiqueSeule = false;
+  interieurSeul = etat.mode === "bataille";
   surCarte = surAlentours = ouvert = false;
   enVolume = troisDimensions;
   $("menu").hidden = true;
@@ -849,6 +865,7 @@ function choisirInterieur(troisDimensions) {
 }
 $("vue2d").onclick = () => choisirInterieur(false);
 $("agrandir-tactique").onclick = () => {
+  interieurSeul = false;
   tactiqueSeule = !tactiqueSeule;
   sale = true;
   afficher();
@@ -888,7 +905,7 @@ function animer(dt, t) {
   if (!etat || etat.accueil) return;
   if (surCarte && etat.carte && etat.mode !== "scene") return animerCarte(dt);
   if (surAlentours && etat.alentours && etat.mode === "bord") { if (sale) { sale = false; dessinerAlentours(); } return; }
-  if (etat.mode === "bataille") { if (sale) { sale = false; tactique(); if (!tactiqueSeule && rendu.plan) dessinerBord(); } return; }
+  if (etat.mode === "bataille") { if (sale) { sale = false; if (!$("combat").hidden) tactique(); if (!tactiqueSeule && rendu.plan) dessinerBord(); } return; }
   if (!rendu.plan) return;
   // Les gens marchent toujours à leur pas : quand les heures défilent, on ne montre qu'une partie de leurs trajets.
   const pas = dt / 1000 * (vitesse > 10 ? 7 : 5);

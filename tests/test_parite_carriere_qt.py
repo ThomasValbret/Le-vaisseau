@@ -105,6 +105,9 @@ class Parite(unittest.TestCase):
         url = f'http://127.0.0.1:{w.service.serveur.server_port}'
         t = H.instant(self.jeu.c)
         def poster(d):
+            with urlopen(url + '/etat') as r:
+                etat = json.load(r)
+            d.update(revision=etat['revision'], session_temps=etat['session_temps'])
             with urlopen(Request(url + '/commande', json.dumps(d).encode(),
                                  {'Content-Type':'application/json'})) as reponse:
                 return json.load(reponse)
@@ -113,6 +116,12 @@ class Parite(unittest.TestCase):
         self.assertIsNone(e['refus'])
         self.assertEqual(H.instant(self.jeu.c), t + 1)
         w.js("$('vue3d').click()")
+        # L’autre fenêtre a avancé. Le premier clic sur la vue périmée
+        # resynchronise sans accorder de nouveau ticket ni jouer la durée.
+        w.js("demander(controleTemps('prendre')), null")
+        w.attendre("etat.perimee && !occupe")
+        self.assertIsNone(w.js("ticketTemps"))
+        self.assertEqual(H.instant(self.jeu.c), t + 1)
         w.actualiser()
         self.assertEqual(w.js("etat.rapports_bord"), e['rapports_bord'])
         self.assertIs(w.jeu.c, self.p.c)

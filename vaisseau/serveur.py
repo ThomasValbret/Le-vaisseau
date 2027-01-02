@@ -6,6 +6,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import lancement
 from .sauvegarde import SauvegardeIllisible, lire_plan
 
 DOSSIER = Path(__file__).parent
@@ -36,10 +37,27 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
     fenetre_temps, ticket_temps = None, None
     session_temps = secrets.token_urlsafe(16) if jeu else None
 
+    revision = 0
+
+    def projeter(etat):
+        # Métadonnées de l'hôte. Elles ne sont jamais sauvegardées dans la carrière.
+        if jeu.accueil:
+            etat = {**etat, "ouverture": lancement.preference()}
+        return {**etat, "session_temps": session_temps, "revision": revision}
+
     def commande_carriere(demande):
         """Le serveur change d'arbitre et consomme les tickets sous le verrou du jeu."""
-        nonlocal fenetre_temps, ticket_temps, session_temps
+        nonlocal fenetre_temps, ticket_temps, session_temps, revision
         fenetre = demande.get("fenetre")
+        # Les fenêtres de la passerelle renvoient la révision qu'elles affichent.
+        duree = jeu.duree_demandee(demande)
+        if (type(demande.get("revision")) is not int or demande["revision"] != revision
+                or demande.get("session_temps") != session_temps):
+            etat = jeu.etat(None, "Le jeu a changé dans une autre fenêtre. Vérifiez la situation avant de redonner l’ordre.")
+            if duree is not None:
+                etat["avance"] = {"demandees": duree, "jouees": 0, "restantes": duree}
+            return {**etat, "ticket_temps": None, "perimee": True}
+
         if demande.get("type") == "controle_temps":
             if not isinstance(fenetre, str) or not 1 <= len(fenetre) <= 80:
                 return jeu.etat(demande.get("plan"), "Fenêtre de contrôle inconnue.")
@@ -49,7 +67,6 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
                 fenetre_temps, ticket_temps = None, None
             return {**jeu.etat(demande.get("plan")), "ticket_temps": ticket_temps if fenetre == fenetre_temps else None}
 
-        duree = jeu.duree_demandee(demande)
         if duree is not None:
             if ticket_temps is None or fenetre != fenetre_temps or demande.get("ticket_temps") != ticket_temps:
                 etat = jeu.etat(demande.get("plan"), "Durée non engagée. Reprenez le contrôle du temps pour la jouer.")
@@ -59,6 +76,7 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
 
         carriere, accueil = jeu.c, jeu.accueil
         etat = jeu.agir(demande)
+        revision += 1
         if jeu.c is not carriere or jeu.accueil != accueil:
             fenetre_temps, ticket_temps = None, None
             session_temps = secrets.token_urlsafe(16)
@@ -102,10 +120,22 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
                     return self._repondre(422, {"erreur": str(erreur)})
             if jeu and self.path == "/etat":
                 with jeu.verrou:
-                    return self._repondre(200, {**jeu.etat(), "session_temps": session_temps})
+                    return self._repondre(200, projeter(jeu.etat()))
             return self._repondre(404, {"erreur": "inconnu"})
 
         def do_POST(self):
+            if self.path == "/ouverture" and jeu and self._local():
+                with jeu.verrou:
+                    if not jeu.accueil or self.headers.get("X-Session-Jeu") != session_temps:
+                        return self._repondre(403, {"erreur": "Retournez à l’accueil."})
+                    hote = self.headers.get("X-Ouverture")
+                    if hote not in (*lancement.HOTES, "choisir"):
+                        return self._repondre(400, {"erreur": "Mode d’ouverture inconnu."})
+                    try:
+                        lancement.memoriser(None if hote == "choisir" else hote)
+                    except OSError:
+                        return self._repondre(500, {"erreur": "Écriture des préférences impossible."})
+                    return self._repondre(200, {"ouverture": lancement.preference()})
             if self.path == "/quitter" and jeu and self._local():
                 with jeu.verrou:
                     if not jeu.accueil or self.headers.get("X-Session-Jeu") != session_temps:
@@ -125,7 +155,7 @@ def creer_serveur(port=0, *, fichier=None, jeu=None):
             except (ValueError, KeyError, TypeError):
                 return self._repondre(400, {"erreur": "commande illisible"})
             with jeu.verrou:
-                etat = {**commande_carriere(demande), "session_temps": session_temps}
+                etat = projeter(commande_carriere(demande))
                 return self._repondre(200, etat)
 
     serveur = ThreadingHTTPServer(("127.0.0.1", port), Requete)

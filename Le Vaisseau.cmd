@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 py -3.12 -V >nul 2>nul
 if errorlevel 1 goto python
-py -3.12 outils\lancer_qt.py %*
+py -3.12 -m vaisseau %*
 goto fin
 :python
 python -c "import sys; sys.exit(sys.version_info < (3,12))" >nul 2>nul
@@ -12,7 +12,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-python outils\lancer_qt.py %*
+python -m vaisseau %*
 :fin
 set "resultat=%errorlevel%"
 if not "%resultat%"=="0" pause
