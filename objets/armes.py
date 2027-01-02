@@ -96,13 +96,13 @@ def manque(x, monture="fixe", mediation=0, sues=(), titres=(), support=None):
     return p
 
 
-def fiche(x, monture="fixe", mediation=0, sues=()):
+def fiche(x, monture="fixe", mediation=0, sues=(), *, valeurs=None):
     """Une arme prête à servir, telle que le combat la lit.
 
     portee km, recharge s, degats, chaleur kW, vitesse km/s (0 : celle de la lumière), etalement, poursuite km/s, pointage %.
     Pour une munition : chercheur, tetes, leurres, passes, furtif, tri, et vitesse de croisière."""
     o, f, m, qui = objet(x), famille(x), MONTURES[monture], MEDIATIONS[mediation]
-    v = o.ameliorees(sues)
+    v = o.ameliorees(sues) if valeurs is None else valeurs
     munitions = v.get("munitions", 0)
     a = {"id": o.id, "nom": o.nom + ("" if monture == "fixe" else f" {m['nom']}"), "genre": o.details["genre"], "famille": o.details["famille"], "monture": monture, "mediation": mediation,
          "portee": v["portee"], "recharge": COUPS_PAR_PAS / v["cadence"] * m.get("recharge", 1), "degats": round(v["degats"] * m.get("degats", 1)), "munitions": munitions,

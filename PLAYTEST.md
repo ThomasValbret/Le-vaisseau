@@ -1,4 +1,4 @@
-# Le Vaisseau · Playtest B.2
+# Le Vaisseau · Playtest C — Monde vivant
 
 Vous commandez **La Parole**. La carrière, les contrats du port, les déplacements, les personnes et les rencontres partagent la même sauvegarde. Le temps est en pause à l’ouverture. Vous pouvez d’abord examiner le bord.
 

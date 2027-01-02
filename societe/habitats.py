@@ -681,6 +681,10 @@ def _equiper(s, m, r, y, corps, ici, riche):
         e[k] = min(100, e[k] + (1 if riche and r.random() < (0.75 if k in TRAVAIL else tient) else -2))
         if e[k] <= 5 or k not in voulus:
             del e[k]
+            if k in ("tour", "metiers") and "convention_ecole" in y:
+                # Un remplacement dans le même mois ne reconduit pas l'accord.
+                from . import apprentissage
+                apprentissage.retirer(s, m, y)
     absents = [k for k in voulus if k not in e]
     if absents and riche and r.random() < 0.5:
         k = r.choice(absents)
@@ -729,6 +733,9 @@ def _avarie(s, m, r, y, corps):
 
 def _abandonner(s, m, h):
     y = s["habitats"].pop(h)
+    if "convention_ecole" in y:
+        from . import apprentissage
+        apprentissage.retirer(s, m, y)
     s["ruines"].append(y["nom"])
     ailleurs = [x for x in s["habitats"].values() if x["region"] == y["region"]]
     if ailleurs:

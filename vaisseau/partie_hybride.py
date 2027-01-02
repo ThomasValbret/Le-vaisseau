@@ -29,6 +29,7 @@ from chantier.vaisseau import Interdit
 from objets.atelier import Plan
 from objets.atelier import modele as plan_modele
 from objets.drones import montables
+from societe import arsenal as SA
 from societe import reseau as SO
 from technologies.catalogue import INSTALLATIONS, TECHNOS
 from vaisseau import escadrille
@@ -683,6 +684,7 @@ class PartieHybride:
         self._exiger_commandement()
         if self.c.mission:
             raise ValueError("Les drones se construisent à quai.")
+        plan = plan.fabriquer(self.bord, SA.titres(self.c.societe, SA.BORD))
         q = self.c.vie["quarts"]
         atelier = {"plans": {}, "drones": []} | q.get("atelier", {})
         drones = list(atelier["drones"])

@@ -92,6 +92,7 @@ class Vaisseau:
     def __init__(self, cases, largeur, hauteur):
         self.largeur, self.hauteur = largeur, hauteur
         self.amenagements = []  # salles et matériel de objets/, voir amenagement.py
+        self.fiches_amenagements = {}  # une installation au plus par identifiant
         self.servent = ((), ())  # aménagements en marche au dernier calcul des effets
         self.cameras = None  # celles de cameras.py ; None tant que personne n'a regardé
         self.effets = {}  # {grandeur: %} des technologies installées, voir savoir.py
@@ -145,6 +146,7 @@ class Vaisseau:
         v = Vaisseau({c: {k: deepcopy(t) if t and any(h in t for h in (*HISTOIRE, "echeances_armes")) else dict(t) if t else None for k, t in d.items()} for c, d in self.cases.items()},
                      self.largeur, self.hauteur)
         v.effets, v.amenagements = dict(self.effets), list(self.amenagements)
+        v.fiches_amenagements = deepcopy(self.fiches_amenagements)
         v.debattement, v.procedes = self.debattement, dict(self.procedes)
         v.versions = {k: dict(x) for k, x in self.versions.items()}
         v.etages, v.axe, v.tambours = self.etages, list(self.axe), [dict(t) for t in self.tambours]
@@ -480,6 +482,7 @@ class Vaisseau:
         from . import machines as MA  # il a besoin de ce fichier
         return {**MA.orientation(self), "version": 1, "largeur": self.largeur, "hauteur": self.hauteur, "etages": self.etages, "axe": list(self.axe), "tambours": [dict(t) for t in self.tambours], "debattement": self.debattement, "effets": dict(self.effets), "procedes": dict(self.procedes), "versions": {k: dict(x) for k, x in self.versions.items()}, "amenagements": list(self.amenagements), "cameras": None if self.cameras is None else [dict(k) for k in self.cameras],
                 "tuiles": tuiles, "compartiments": compartiments,
+                **({"fiches_amenagements": deepcopy(self.fiches_amenagements)} if self.fiches_amenagements else {}),
                 **({"echeances_armes": dict(self.echeances_armes)} if avec_echeances and self.echeances_armes else {}),
                 **({"ecran_leurres": deepcopy(self.ecran_leurres)} if avec_echeances and self.ecran_leurres else {})}
 
@@ -487,6 +490,7 @@ class Vaisseau:
     def importer(cls, d):
         v = cls({}, d["largeur"], d["hauteur"])
         v.effets, v.amenagements = dict(d.get("effets", {})), list(d.get("amenagements", ()))
+        v.fiches_amenagements = deepcopy(d.get("fiches_amenagements", {}))
         v.echeances_armes = dict(d.get("echeances_armes", {}))
         v.ecran_leurres = deepcopy(d.get("ecran_leurres"))
         v.debattement, v.procedes = d.get("debattement", 1.0), dict(d.get("procedes", {}))

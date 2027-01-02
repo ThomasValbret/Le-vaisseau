@@ -87,6 +87,46 @@ class StabilisationQuai(unittest.TestCase):
         self.assertEqual(c.bord3d.vol.ergols, reserves)
         self.assertEqual(c.bord3d.mode, "manuel")
 
+    def test_freinage_sans_gaz_et_retour_au_pas_large(self):
+        source = amarrer()
+        for liquide in (0., source.bord3d.vol.ergols["liquide"]):
+            c = reprendre(source)
+            c.bord3d.vol.ergols.update(gaz=0., liquide=liquide)
+            B3._reprendre_ergols(c)
+            temoin = reprendre(c)
+            Q.avancer_secondes(temoin, 60)
+            vol = temoin.bord3d.vol
+            self.assertLess(norme(vol.omega), norme(c.bord3d.vol.omega))
+            self.assertEqual(vol.ergols["gaz"], 0.)
+            if liquide:
+                self.assertLess(vol.ergols["liquide"], liquide)
+            else:
+                self.assertEqual(vol.ergols, c.bord3d.vol.ergols)
+            self.assertEqual(B3._pas_de_vol(temoin, 60), 60)
+            for coupe in (1, 30):
+                for reprise in (False, True):
+                    with self.subTest(liquide=liquide, coupe=coupe, reprise=reprise):
+                        autre = reprendre(c)
+                        Q.avancer_secondes(autre, coupe)
+                        if reprise:
+                            autre = reprendre(autre)
+                        Q.avancer_secondes(autre, 60 - coupe)
+                        self.comparer(autre, temoin)
+                        self.assertEqual(autre.bord3d.vol.centre_masse, vol.centre_masse)
+                        self.assertEqual(autre.vie["observations_bord"], temoin.vie["observations_bord"])
+
+    def test_reservoirs_vides_sans_delegation(self):
+        c = amarrer()
+        c.bord3d.vol.ergols.update(gaz=0., liquide=0.)
+        B3._reprendre_ergols(c)
+        c.vie.setdefault("navigation", {})["delegation"] = None
+        c = reprendre(c)
+        Q.avancer_secondes(c, 60)
+        self.assertEqual(c.bord3d.mode, "manuel")
+        self.assertEqual(c.bord3d.vol.volants, (0., 0., 0.))
+        self.assertEqual(c.bord3d.vol.ergols, {"gaz": 0., "liquide": 0.})
+        self.assertEqual(B3._pas_de_vol(c, 60), 60)
+
     def test_pas_de_freinage_sans_delegation(self):
         c = amarrer()
         c.vie.setdefault("navigation", {})["delegation"] = None

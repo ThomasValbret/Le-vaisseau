@@ -43,8 +43,10 @@ def date(mois):
     return f"{noms[mois % 12]} {annee(mois)}"
 
 
-def nouveau(graine):
-    """Le monde au premier jour de la partie, avec l'histoire qui l'a produit depuis 2145."""
+def nouveau(graine, *, jusqu_a=MOIS_DE_DEPART):
+    """Depuis 2145. Le réseau peut prendre le relais après Pallas, sur ce même monde."""
+    if not INCIDENT <= jusqu_a <= MOIS_DE_DEPART:
+        raise ValueError("Le relais doit se faire entre Pallas et le départ.")
     m = {"graine": str(graine), "mois": 0, "faits": [], "sources": {}, "embargos": {}, "echos": [], "factions": {}}
     for f in LIEU:
         n = tirage(graine, "faction", f)
@@ -52,7 +54,7 @@ def nouveau(graine):
     noms = list(LIEU)
     m["rancunes"] = {paire(a, b): 20 + tirage(graine, "paire", a, b) % 36 for i, a in enumerate(noms) for b in noms[i + 1:]}  # l'hostilité de fond
     m["hostilite"] = dict(m["rancunes"])
-    while m["mois"] < MOIS_DE_DEPART:
+    while m["mois"] < jusqu_a:
         avancer(m)
         if m["mois"] == INCIDENT:  # le seul fait imposé ; son auteur et ses causes ne le sont pas
             auteur = max((f for f in LIEU if f != "Ceinture"), key=lambda f: (m["hostilite"][paire(f, "Ceinture")], tirage(graine, "auteur", f)))

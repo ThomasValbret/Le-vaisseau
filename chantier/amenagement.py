@@ -6,6 +6,7 @@ Chacun ne s'installe qu'une fois. Un objet qui a sa propre tuile dans contenu.py
 from math import ceil
 
 from objets.catalogue import OBJETS, accessibles, sues
+from objets.fabrication import caracteristiques
 from societe import arsenal as AR
 
 from . import contenu as C
@@ -64,6 +65,21 @@ def catalogue(c):
     return sorted((k for k in connus if OBJETS[k].type in TYPES and k not in C.TUILES), key=lambda k: (TYPES.index(OBJETS[k].type), OBJETS[k].nom))
 
 
+def reprendre(c):
+    """Ancienne sauvegarde sans fiche : seule la version au dernier enregistrement est déductible."""
+    v = c.vaisseau
+    for k in v.amenagements:
+        if k not in v.fiches_amenagements:
+            v.fiches_amenagements[k] = caracteristiques(k, sues(c.bord), ancien=True)
+
+
+def valeurs(v, k, connues):
+    """Un aménagement posé garde ses effets. Une offre se chiffre avec les moyens actuels."""
+    if k in v.fiches_amenagements:
+        return v.fiches_amenagements[k]["valeurs"]
+    return OBJETS[k].ameliorees(connues)
+
+
 def installer(c, id_):
     c._a_quai()
     if id_ not in catalogue(c):
@@ -75,6 +91,7 @@ def installer(c, id_):
         raise Interdit(f"Il faut {prix} crédits, vous en avez {round(c.credits)}.")
     c.credits -= prix
     c.vaisseau.amenagements.append(id_)
+    c.vaisseau.fiches_amenagements[id_] = caracteristiques(id_, sues(c.bord))
     c._actualiser()
     c.noter(f"Installé à bord : {OBJETS[id_].nom.lower()}.")
     c.passer(duree(id_))
@@ -88,6 +105,7 @@ def retirer(c, id_):
     if portes:
         raise Interdit(f"Retirez d'abord : {', '.join(OBJETS[k].nom.lower() for k in portes)}.")
     c.vaisseau.amenagements.remove(id_)
+    c.vaisseau.fiches_amenagements.pop(id_, None)
     c.credits += OBJETS[id_].prix // REVENTE
     c._actualiser()
     c.noter(f"Débarqué : {OBJETS[id_].nom.lower()}.")
@@ -105,7 +123,7 @@ def effets(c):
     connues = sues(c.bord)
     installes, poses = actifs(v)
     for k in installes + poses:
-        for grandeur, n in OBJETS[k].ameliorees(connues).items():
+        for grandeur, n in valeurs(v, k, connues).items():
             if k in poses and grandeur in DEJA:
                 continue
             if grandeur.endswith("_g"):
@@ -129,7 +147,7 @@ def tous_effets(c):
 
 def ecran(c):
     v, connues = c.vaisseau, sues(c.bord)
-    dire = lambda k: ", ".join(f"{q.replace('_', ' ')} {n:+}" for q, n in OBJETS[k].ameliorees(connues).items()) or OBJETS[k].usage
+    dire = lambda k: ", ".join(f"{q.replace('_', ' ')} {n:+}" for q, n in valeurs(v, k, connues).items()) or OBJETS[k].usage
     prises, total = places(v)
     lignes = [f"À BORD, {prises} salle(s) sur {total} possible(s) :"]
     lignes += [f"  {k:26} {OBJETS[k].nom} ({dire(k)})" + ("" if _support(v, k) else "  [sans effet, il manque : " + nom_support(k) + "]") for k in v.amenagements] or ["  rien"]

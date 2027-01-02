@@ -59,7 +59,7 @@ def _sature(x, echelle):
 
 
 class Drone:
-    def __init__(self, composants, sues=(), nom="Drone", emports=()):
+    def __init__(self, composants, sues=(), nom="Drone", emports=(), *, valeurs=None):
         """composants : identifiants, répétés s'il y en a plusieurs. sues : technologies connues, pour les versions.
         emports : drones et munitions assemblées qu'il porte ; ils ont leurs propres pièces."""
         self.emports = tuple(emports)
@@ -69,14 +69,16 @@ class Drone:
                 raise Refus(f"« {x} » ne se monte pas sur un drone.")
             if OBJETS[x].type != "composant" and not OBJETS[x].sur("drone"):
                 raise Refus(f"{OBJETS[x].nom} : trop lourd pour un drone.")
-        v = self.valeurs = [(OBJETS[x], OBJETS[x].ameliorees(self.sues)) for x in self.composants]
+        if valeurs is None:
+            valeurs = (OBJETS[x].ameliorees(self.sues) for x in self.composants)
+        v = self.valeurs = [(OBJETS[x], dict(proprietes)) for x, proprietes in zip(self.composants, valeurs, strict=True)]
         chassis = [x for _, x in v if "charge" in x]
         if len(chassis) != 1:
             raise Refus("Il faut un châssis, et un seul.")
         self.chassis = chassis[0]
         self.total = {k: sum(x.get(k, 0) for _, x in v) for k in SOMMES}
         self.armes = [(o, x) for o, x in v if o.type == "arme"]
-        self.defenses = [defense(o.id, self.sues) for o, _ in v if o.type == "defense"]
+        self.defenses = [defense(o.id, valeurs=x) for o, x in v if o.type == "defense"]
         self.ia = max(x.get("ia", 0) for _, x in v)      # deux cerveaux ne font pas un génie
         self.armes += [(x.objet, x.objet.valeurs) for x in self.emports if hasattr(x, "objet")]
         self.masse_emports = sum(x.masse for x in self.emports)

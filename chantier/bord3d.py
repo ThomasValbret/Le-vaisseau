@@ -41,6 +41,7 @@ from .reseaux import Reseau
 from societe import orbites as R
 
 UA = 149597870700.0
+RAYON_PORT = 1000.0  # m, enveloppe du rendez-vous
 
 PAS_CALME = 300.0  # secondes : hors incendie et fuite, un pas de cinq minutes de jeu
 GYROSCOPES = 3.5e-5  # rad/s² : un demi-tour en dix minutes, comme dans les combats (espace.DEMI_TOUR)
@@ -467,7 +468,9 @@ def suivre_vol(c, secondes, *, piloter=True):
             if "passage" not in solaire:
                 solaire.pop("arrivee", None)
             solaire["lance"] = False
-    elif float(solaire.get("escale") or 0.0) > solaire["secondes"]:   # amarré, le vaisseau suit son port
+    elif solaire.get("escale") and float(solaire["escale"]) >= solaire["secondes"]:
+        # Le bord a passé le dernier intervalle amarré, même si les travaux
+        # se terminent exactement à la fin de ce pas.
         place, vitesse = _port(c, c.mission["contenu"]["vers"], float(solaire.get("jour0") or c.jour) + solaire["secondes"] / 86400.0)
         sim.vol.position = tuple(place)
         sim.vol._vitesse(tuple(vitesse))
@@ -1263,7 +1266,7 @@ def _guidage(c):
     rel = sub(tuple(port), tuple(solaire["position"]))
     vel = sub(tuple(solaire["vitesse"]), tuple(vport))
     dist, vitesse = norme(rel), norme(vel)
-    if dist <= 1000.0:
+    if dist <= RAYON_PORT:
         # Dans l'enveloppe, on annule la vitesse relative.
         return ("maintien", mul(vel, -1 / 20.0)) if vitesse > 0.2 else None
     a = min(acceleration_disponible(c), _supportable(c))
@@ -1349,6 +1352,15 @@ def _cap_a_prendre(c):
 def _reste_a_quai(c):
     solaire = c.vie.get("solaire") or {}
     return float(solaire.get("escale") or 0.0) - float(solaire.get("secondes") or 0.0)
+
+
+def freinage_a_quai(c):
+    """Un déplacement du bord change le couple dès la seconde suivante."""
+    sim = getattr(c, "bord3d", None)
+    if sim is None or _reste_a_quai(c) <= 0:
+        return False
+    return bool(sim.maintien_restant(ZERO) or
+                (norme(sim.vol.omega) > SEUIL_ROTATION and delegation_navigation(c)))
 
 
 def _pas_de_vol(c, reste):
@@ -2216,7 +2228,9 @@ def _commander(c, pas):
         sim.vol.inertie = _inertie(sim.plan, sim.vol.masse)
         return  # la relecture du bord ne révoque pas le freinage en cours
     g = consigne_poussee(c)
-    if g < poussee_mini(c):
+    # Sans ergols, la poussée disponible et son seuil valent tous deux
+    # zéro. Au quai, les gyroscopes gardent la même échéance de freinage.
+    if (a_quai > 0 and g == 0) or g < poussee_mini(c):
         if (c.vie.get("solaire") or {}).get("arrivee") is not None and norme(sim.vol.omega) > SEUIL_ROTATION:
             # À quai, le pilote vise la rotation nulle sur une minute du bord,
             # même si la demande d'avance se termine pendant cette minute.
@@ -2563,6 +2577,29 @@ def commander_organe(c, uid, ouvert):
     c.vie["reseaux"] = c.bord3d.plan.reseaux.exporter()
 
 
+def surveiller_escale(c, horizon):
+    """Faut-il vérifier le quai chaque minute dans cet horizon en secondes ?
+
+    On anticipe l'entrée dans l'enveloppe avec la vitesse relative et la poussée
+    disponible. Cette estimation règle seulement le pas. Seul au_port autorise
+    l'amarrage et seuls les travaux déjà engagés donnent une échéance de sortie.
+    """
+    solaire = c.vie.get("solaire") or {}
+    if not solaire.get("vol_solaire"):
+        return False
+    t = float(solaire.get("secondes") or 0.0)
+    restant = float(solaire.get("escale") or 0.0) - t
+    if restant > 0:
+        return restant <= horizon
+    if not solaire.get("quai"):
+        return False
+    etat = _rendez_vous(c)
+    if not etat:
+        return False
+    distance, vitesse, _ = etat
+    return distance <= RAYON_PORT + vitesse * horizon + acceleration_disponible(c) * horizon ** 2 / 2
+
+
 def peut_arriver(c):
     """Vrai si la position et la vitesse permettent le rendez-vous, ou si le vol n'est pas encore le référentiel d'arrivée."""
     if not c.mission or not c.societe:
@@ -2578,7 +2615,7 @@ def peut_arriver(c):
     port, vport = _port(c, vers, jour0 + secondes / 86400.0)
     dist = norme(sub(tuple(solaire["position"]), tuple(port)))
     dv = norme(sub(tuple(solaire["vitesse"]), tuple(vport)))
-    return dist <= 1000.0 and dv <= 2.0
+    return dist <= RAYON_PORT and dv <= 2.0
 
 
 def au_port(c):
@@ -2598,7 +2635,7 @@ def dire_distance(c):
     if etat is None:
         return "le vaisseau n'est pas encore au port"
     dist, vitesse, _ = etat
-    if dist <= 1000.0:
+    if dist <= RAYON_PORT:
         return f"le vaisseau est devant le port, mais passe encore à {vitesse:.0f} m/s"
     return f"le port est encore à {round(dist / 1000):,} km".replace(",", " ")
 

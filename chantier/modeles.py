@@ -5,9 +5,11 @@
 # grade ; contact : confiance de l'origine ; technos : il en faut une, connue dans le camp que l'on sert ; quete ; pavillon : qui y a droit.
 # forme : « tour », des étages empilés sur les moteurs, sauf « couchee », tout sur un étage, moins cher. bras : mètres ; les étages où l'on vit tournent au bout.
 # debattement : tuyères, 0 fixes (il faut alors des rétrofusées pour tourner), 2 très orientables, sinon 1.
+# regimes : pesanteurs de service exigées des équipements intérieurs à la construction.
 # equipage, acceleration (m/s2), jours (autonomie), et tuiles en plus.
 MODELES = {
     "aviso": {"nom": "Aviso de liaison", "debattement": 2, "origine": "garantie", "influence": 30, "grade": 1, "pavillon": ("onu",),
+              "regimes": ("apesanteur", "faible", "poussee"),
               "texte": "Petit, nerveux, sans défense. Il arrive avant les rumeurs.",
               "equipage": 16, "acceleration": 0.007, "jours": 120, "plus": {"archive": 1, "cabine": 2, "capteur": 2}},
     "cargo": {"nom": "Cargo de régolithe", "debattement": 0, "forme": "couchee", "origine": "regolithe", "grade": 0, "contact": 10,

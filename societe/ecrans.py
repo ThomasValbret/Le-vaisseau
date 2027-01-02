@@ -115,8 +115,7 @@ def organisation(s, m, mots):
     lignes = [f"{H.maj(x.nom)}, {GENRES[x.genre].nom} {OU[x.lieu]}, camp : {x.camp}.", f"  But : {x.but}.", f"  Influence {e['influence']:.0f}, réputation de franchise {fiable}, opinion publique {e['opinion']:.0f} sur 100."]
     chef = s["ames"].get(e["dirigeant"])
     if chef:
-        entente = "d'accord sur l'essentiel" if (n := A.accord(e["culture"], chef["valeurs"])) > 0.4 else "avec des réserves en interne" if n > -0.1 else "contre l'avis de beaucoup des siens"
-        lignes.append(f"  Dirigeant : {chef['nom']}, {entente}. Cohésion {e['cohesion']:.0f} sur 100.")
+        lignes.append(f"  Dirigeant : {chef['nom']}. Cohésion {e['cohesion']:.0f} sur 100.")
     tenue, pression = A.conduite(s, m, o), A.pression(s, m, o)
     lignes += [f"  Cherche en ce moment à {e['volonte']}.", "  Ce qu'on y respecte, dans les faits :", *_penche(tenue)]
     renie = [A.VALEURS[v][0] for v in A.SOUS_PRESSION if A.degre(tenue[v]) != A.degre(e["culture"][v]) and tenue[v] < e["culture"][v]]
@@ -146,7 +145,7 @@ def personnalites(s, lieu=None):
         lignes.append(f"{l.upper()} : {len(siens)} personnalités")
         for p in siens[:None if lieu else 5]:
             tete = p["org"] in s["orgs"] and s["ames"].get(s["orgs"][p["org"]]["dirigeant"]) is p
-            lignes.append(f"  {p['renom']:3.0f}  {p['nom']:22} {A.TITRES[p['metier']]:24} {' et '.join(p['directions']):44} {'dirige ' if tete else ''}{org(s, p['org']).nom}")
+            lignes.append(f"  {p['renom']:3.0f}  {p['nom']:22} {A.TITRES[p['metier']]:24} {'dirige ' if tete else ''}{org(s, p['org']).nom}")
     return "\n".join(lignes)
 
 
@@ -156,21 +155,10 @@ def personnalite(s, m, mots):
         return "Aucune personnalité, ou plusieurs, ne correspondent. Tapez personnalites."
     p = s["ames"][i]
     tete = p["org"] in s["orgs"] and s["orgs"][p["org"]]["dirigeant"] == i
-    lignes = [f"{p['nom']}, {A.age(p, m['mois'])} ans, {A.TITRES[p['metier']]} {OU[p['lieu']]}. {'Dirige' if tete else 'Avec'} : {org(s, p['org']).nom}.", f"  Veut {' et '.join(p['directions'])}. Renom {p['renom']:.0f}, fortune {p['fortune']:.0f}."]
-    if idees := A.portrait(p):
-        lignes.append("  Croit que : " + " ; ".join(idees) + ".")
-    traits = {"audace": ("audace", "prudence"), "empathie": ("empathie", "froideur"), "orgueil": ("orgueil", "modestie"), "constance": ("constance", "humeur changeante"), "mefiance": ("méfiance", "confiance facile")}
-    marques = sorted((t for t in traits if abs(p["traits"][t] - 50) >= 14), key=lambda t: -abs(p["traits"][t] - 50))[:2]
-    manque = min(p["besoins"], key=p["besoins"].get)
-    noms = {"reconnaissance": "de reconnaissance", "securite": "de sécurité", "pouvoir": "de pouvoir", "sens": "de sens", "attache": "d'attaches"}
-    lignes.append("  " + (f"On note : {', '.join(traits[t][p['traits'][t] < 50] for t in marques)}. " if marques else "") + f"Manque surtout {noms[manque]}.")
-    sujets = [TECHNOS[t].nom for t, q in s["recherches"].items() if q == i]
-    if sujets:
-        lignes.append(f"  Cherche : {', '.join(sujets)}.")
-    if p["rival"] and (p["rival"] in s["orgs"] or p["rival"] in s["ames"]):
-        lignes.append(f"  En veut à : {B.nom_de(s, p['rival'])}.")
-    if p["vecu"]:
-        lignes += ["  A vécu :", *(f"    {H.date(quand)} : {texte}" for quand, texte in p["vecu"])]
+    # L'annuaire conserve les fonctions publiques. Une fonction n'autorise
+    # à consulter ni les convictions, ni les souvenirs, ni les projets privés.
+    lignes = [p["nom"], f"  {H.maj(A.TITRES[p['metier']])} {OU[p['lieu']]}",
+              f"  {'Dirige' if tete else 'Avec'} {org(s, p['org']).nom}. Renom {p['renom']:.0f}."]
     if biens := _biens(s, i):
         lignes += ["  Possède en son nom :", *biens]
     return "\n".join(lignes)

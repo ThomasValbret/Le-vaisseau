@@ -213,6 +213,32 @@ def regard(c):
 
 
 # --- Ce que l'on en retient -----------------------------------------------------------------------------
+def _facultes(c, nom):
+    """Facultés du témoin présent et conscient, sans lui créer de corps."""
+    from . import sante as SA
+    if (nom not in (c.vie.get("quarts") or {}).get("gens", {})
+            or nom in c.perso["absents"] or IDS.personne(c, nom) is None):
+        return {}
+    # Interroger les capacités d'un corps absent pourrait l'initialiser.
+    corps = SA.corps(c, nom)
+    if not corps or corps.get("hors_bord") or SA.signes(c, nom)["etat"] in ("deces", "inconscient"):
+        return {}
+    cap = SA.capacites(c, nom)
+    return cap if cap["conscience"] > 0 and cap["cognition"] > 0 else {}
+
+
+def peut_observer(c, nom):
+    """Capacité à voir au bord, indépendante du droit de donner un ordre."""
+    return _facultes(c, nom).get("vision", 0) > 0
+
+
+def _derniere_image(c, nom, dernieres):
+    image = dernieres.get(nom, {})
+    if image.get("personne_id") is None or image["personne_id"] != IDS.personne(c, nom):
+        return {"case": None, "jour": None, "minute": None}
+    return {k: deepcopy(v) for k, v in image.items() if k != "personne_id"}
+
+
 def _memoire(c):
     """Une ancienne image n'est pas un savoir automatiquement transmis au successeur."""
     if c.vie.get("capitaine_vues") != IDS.personne(c):
@@ -234,6 +260,14 @@ def retenir(c, nom):
 
 def suivre(c):
     """Met à jour ce que le capitaine a vu. Renvoie {"cases", "formes", "cameras", "chaleurs", "gens", "piles", "feux", "alarmes"}."""
+    if not peut_observer(c, c.capitaine["nom"]):
+        # À la reprise, ne pas purger les images des disparus ni dater le flux
+        # des caméras comme une observation du titulaire.
+        titulaire = IDS.personne(c)
+        dernieres = c.vie.get("vues", {}) if titulaire and c.vie.get("capitaine_vues") == titulaire else {}
+        gens = {n: _derniere_image(c, n, dernieres) for n in (c.vie.get("quarts") or {}).get("gens", {})}
+        return {"cases": [], "formes": [], "cameras": [], "chaleurs": [], "gens": gens,
+                "piles": {p["id"] for p in piles_connues(c)}, "feux": [], "alarmes": []}
     vues, formes, etats = regard(c)
     gens, silhouettes = {}, []
     dernieres = _memoire(c)
@@ -243,10 +277,7 @@ def suivre(c):
             retenir(c, nom)
             gens[nom] = None
         else:
-            derniere = dernieres.get(nom, {})
-            gens[nom] = ({k: deepcopy(v) for k, v in derniere.items() if k != "personne_id"}
-                         if derniere.get("personne_id") == IDS.personne(c, nom)
-                         else {"case": None, "jour": None, "minute": None})
+            gens[nom] = _derniere_image(c, nom, dernieres)
             if case in formes:
                 silhouettes.append(list(case))
     for nom in [n for n in dernieres if n not in gens]:
@@ -366,19 +397,12 @@ def observer_bord(c, nom):
     Appelé par le temps des quarts, jamais par un panneau qui voudrait un rapport.
     """
     from . import horloge as HOR
-    q = c.vie.get("quarts") or {}
-    g = q.get("gens", {}).get(nom)
-    if not g:
+    if not peut_observer(c, nom):
         return
-    from . import sante as SA
-    cap = SA.capacites(c, nom)
-    if min(cap["conscience"], cap["cognition"]) <= 0:
-        return
+    g = c.vie["quarts"]["gens"][nom]
     from . import flotte as F
     coque = F.assurer_coque(c)
     observateur = IDS.personne(c, nom)
-    if observateur is None:
-        return
     feux = {tuple(f[:-1]) for f in OB.etat(c)["feux"]}
     vues = champ(tuple(g["case"]), YEUX, 360, 0, _murs(c.vaisseau) | feux, _bord(c.vaisseau))
     memoire = c.vie.setdefault("observations_bord", {}).setdefault(nom, {})
@@ -499,10 +523,24 @@ def projeter_rapport(c, service, r):
 
 
 # --- Documents reçus et projections publiques -------------------------------------------------
+def _destinataire(c):
+    """Un décès laisse les notices antérieures intactes, sans nouveau reçu personnel."""
+    from . import sante as SA
+    corps = SA.corps(c, c.capitaine["nom"])
+    return None if corps and corps.get("decede") else IDS.personne(c)
+
+
 def recevoir_notice(c, texte, source, canal, type_="rapport"):
     """Écriture explicite d’une information reçue ; jamais un miroir du journal réel."""
     from . import horloge as HOR
-    r = {"capitaine": c.capitaine["nom"], "capitaine_id": IDS.personne(c),
+    titulaire = _destinataire(c)
+    if titulaire is None:
+        return
+    # Une réponse du client (dont la confirmation de sauvegarde) ne prouve
+    # pas qu'un dialogue a eu lieu avec une personne inconsciente.
+    if canal == "dialogue" and Q.actif(c) and not _facultes(c, c.capitaine["nom"]):
+        return
+    r = {"capitaine": c.capitaine["nom"], "capitaine_id": titulaire,
          "date": HOR.instant_du_pas(c), "texte": str(texte),
          "source": source, "canal": canal, "type": type_}
     c.vie.setdefault("journal_recu", []).append(r)
@@ -518,7 +556,10 @@ def evenements_connus(c, evenements):
     """Un événement local n'est pas reçu parce que le moteur l'a calculé.
     Les autres notifications doivent être explicitement destinées au capitaine.
     """
-    vues, formes, _ = regard(c)
+    if not evenements or _destinataire(c) is None:
+        return []
+    facultes = _facultes(c, c.capitaine["nom"])
+    vues, formes, _ = regard(c) if facultes.get("vision", 0) > 0 else (set(), set(), [])
     publics = {"radio", "arrivee", "depart", "decision", "mission"}
     recus = []
     for ev in evenements:
@@ -527,13 +568,15 @@ def evenements_connus(c, evenements):
         if case is not None and tuple(case) in vues | formes:
             source, canal = "Observation du bord", "vue"
         elif qui in (c.vie.get("quarts") or {}).get("gens", {}):
-            moyen, delai = Q.canal(c, qui)
+            if not facultes:
+                continue
+            moyen, delai = Q.canal(c, qui, lecture=True)
             if delai == 0:
                 source, canal = qui, moyen
-        elif ev.get("type") == "postes":
+        elif ev.get("type") == "postes" and facultes:
             from . import branle_bas as BR
             affectes = tuple(BR.affectations(c))
-            if affectes and all(Q.canal(c, n)[1] == 0 for n in affectes):
+            if affectes and all(Q.canal(c, n, lecture=True)[1] == 0 for n in affectes):
                 source, canal = "Accusés de réception des postes", "liaisons du bord"
         elif ev.get("type") in publics:
             source, canal = "Notification reçue", "interface"
@@ -580,8 +623,9 @@ def _memoriser_piles(c, plan, vu):
 
 def piles_connues(c, plan=None, vu=None):
     """Lecture pure des dernières piles observées ou comptées."""
-    e=c.vie.get("inventaire_vu", {})
-    return deepcopy(list(e.get("piles", {}).values())) if e.get("capitaine_id") == IDS.personne(c) else []
+    e = c.vie.get("inventaire_vu", {})
+    titulaire = IDS.personne(c)
+    return deepcopy(list(e.get("piles", {}).values())) if titulaire and e.get("capitaine_id") == titulaire else []
 
 
 def plan_connu(c, plan):
@@ -590,7 +634,7 @@ def plan_connu(c, plan):
     silhouette nominale et indiquent explicitement l'absence de mesure.
     """
     r = deepcopy(plan)
-    vues, _, _ = regard(c)
+    vues = regard(c)[0] if peut_observer(c, c.capitaine["nom"]) else set()
     for t in r.get("tuiles", ()):
         case = (t["x"], t["y"], t["z"]) if t.get("z") else (t["x"], t["y"])
         t["etat_connu"] = case in vues

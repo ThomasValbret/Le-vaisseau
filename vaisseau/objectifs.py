@@ -28,14 +28,14 @@ OBJECTIFS = {
     "franchir": {"adversaire": {"metier": "patrouille", "seul": False}, "options": {},
                  "but": "Vous êtes sous le pavillon d'un autre : il suffit d'en sortir. Tenez jusqu'à ce que les trajectoires s'écartent. Si vous tirez, on saura que quelqu'un avait quelque chose à cacher."},
     "soute": {"adversaire": {"metier": "rodeur", "seul": False}, "options": {},
-              "but": "Il veut votre soute entière, et ne tirera pas pour vous détruire. Tenez jusqu'à ce que les trajectoires s'écartent, ou faites-le renoncer. Si vous cédez, il repart avec les caisses."},
+              "but": "Il veut votre soute entière, et ne tirera pas pour vous détruire. Tenez jusqu'à ce que les trajectoires s'écartent, ou faites-le renoncer."},
 }
 
 
 def _escorte(combat):
     n = CARGOS - combat.cargos
     if combat.fin in VAINCU:
-        return 0.8, False, -6, "Sans vous, le convoi n'avait plus de témoin. On retrouve deux cargos, vides."
+        return 0.8, False, -6, "Vous n’assurez plus la couverture du convoi. Le client retient une part de la prime."
     if not n:
         return 0, True, 5, "Les quatre cargos arrivent. Ils n'ont pas dévié d'un degré."
     return n / 5, False, 2 if n == 1 else -3, f"{['', 'Un cargo ne répond', 'Deux cargos ne répondent', 'Trois cargos ne répondent', 'Aucun cargo ne répond'][n]} plus à l'appel."
@@ -43,17 +43,17 @@ def _escorte(combat):
 
 def _arraisonner(combat):
     if combat.fin in VAINCU:
-        return 1, False, -6, "Le pirate s'éloigne sans se presser. Il prendra un autre cargo le mois prochain."
+        return 1, False, -6, "Vous n’avez pas arrêté le pirate."
     if combat.fin == "detruit":
-        return 0, False, 1, "Il n'y a plus rien à aborder. Dans les débris, on trouve des registres, et des vêtements d'enfants."
+        return 0, False, 1, "Le vaisseau est détruit. Il n'y a plus rien à aborder."
     if combat.fin == "croisement":
         return 0.5, False, -3, "Il vous échappe, touché peut-être. Le client paie la moitié, et ne vous remercie pas."
-    return 0, True, 5, "Il coupe ses moteurs. On trouve des enfants dans la cale, vivants, et des registres."
+    return 0, True, 5, "L’adversaire cesse le combat. Le bord attend la suite des opérations."
 
 
 def _passer(combat):
     if combat.fin in VAINCU:
-        return 0.9, False, -8, "La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos."
+        return 0.9, False, -8, "Vous n’avez pas forcé le passage. Le port reste clos."
     if sum(combat.p.modules.values()) < TENUE * len(combat.p.modules):
         return 0.6, False, 0, "Vous passez, mais en épave. Le port regarde, et n'ouvre pas."
     if combat.tirs:
@@ -63,7 +63,7 @@ def _passer(combat):
 
 def _percer(combat):
     if combat.fin in VAINCU:
-        return 0.9, False, -8, "La ligne se referme derrière un vaisseau que l'on remorque. Le port reste clos."
+        return 0.9, False, -8, "Vous n’avez pas forcé le passage. Le port reste clos."
     if combat.fin == "croisement" and combat.restant() > 500:
         return 0.4, False, -2, "Vous passez, et la ligne se referme derrière vous. Personne ne vous suit."
     return 0, True, 5, "Le port se rouvre, et quelqu'un comptera les morts."
@@ -71,7 +71,7 @@ def _percer(combat):
 
 def _franchir(combat):
     if combat.fin in VAINCU:
-        return 0.9, False, -6, "On vous remorque jusqu'à un quai qui n'est pas le vôtre. On vous interroge, on vous rend le vaisseau, et rien d'autre."
+        return 0.9, False, -6, "Vous n’avez pas franchi la ligne. Le client réduit votre indemnité."
     if combat.tirs:
         return 0.2, False, -1, "Vous passez. Demain, on montrera les images, et votre client dira qu'il ne vous connaît pas."
     return 0, True, 4, "La patrouille s'arrête à une ligne que personne n'a jamais peinte. Vous étiez déjà de l'autre côté."
@@ -79,7 +79,7 @@ def _franchir(combat):
 
 def _soute(combat):
     if combat.fin in VAINCU:
-        return 1, False, -8, "Ils vident la soute sans un mot. Ils avaient compté les caisses avant vous."
+        return 1, False, -8, "Vous cessez de défendre la soute. Le client refuse la prime."
     return 0, True, 4, "Il renonce. Les sangles n'ont pas bougé, et chacun est allé le vérifier."
 
 
@@ -147,11 +147,19 @@ def conclure_assaut(choix, fin, civils):
 
 
 def conclure_scene(choix, sort, gagne, personne=False):
-    """La paie se décide à la lecture : ici, seulement la réputation. Une dépêche changée ne se voit pas."""
+    """L'interception seule ne renseigne ni le client ni le bord sur le contenu du coffre."""
     effets = {k: v for k, v in choix["effets"].items() if k not in ("choc", "eclat", "manque", "contact")}
-    effets["contact"] = {"intacte": 4, "volee": -4, "detruite": -4}.get(sort, 0)
+    if choix.get("combat") == "abordage":
+        suite = (SUITES_PERSONNE if personne else SUITES)[sort]
+        effets["contact"] = {"intacte": 4, "volee": -4, "detruite": -4}.get(sort, 0)
+    else:
+        # La lecture du pli aura ses propres conséquences. Même un contact à zéro
+        # créerait une relation et le service prévu peut suffire à donner un éclat.
+        suite = ""
+        if not gagne:
+            effets.pop("service", None)
     if sort == "intacte" and gagne:
         effets.update(eclat=True, service=max(5, effets.get("service", 0)))
-    choix.update(effets=effets, suite=(SUITES_PERSONNE if personne else SUITES)[sort])
+    choix.update(effets=effets, suite=suite)
     for cle in ("exige", "poste", "combat"):
         choix.pop(cle, None)

@@ -8,7 +8,7 @@ Le portage Qt historique a été intégré dans `main`. Les anciennes branches `
 
 ## Installation et lancement
 
-Python 3.11 ou plus récent, sous Windows, Linux ou macOS :
+Python 3.12, sous Windows, Linux ou macOS :
 
 ```sh
 python -m venv .venv
