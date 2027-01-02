@@ -13,7 +13,7 @@ def etat(c):
         "temps": H.instant(c),
         "positions": {n: tuple(g["case"]) for n, g in c.vie["quarts"]["gens"].items()},
         "observations": {(r["coque"], r["observateur_id"], k): r["date"]
-                         for vues in c.vie["observations_bord"].values() for k, r in vues.items()},
+                         for vues in c.vie.get("observations_bord", {}).values() for k, r in vues.items()},
         "centre": v.centre_masse, "position": v.position, "vitesse": v.vitesse,
         "rotation": v.omega, "attitude": v.attitude, "ergols": dict(v.ergols),
     }
