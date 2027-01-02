@@ -1655,6 +1655,23 @@ class Carriere:
         self.noter(lignes[0])
         return lignes
 
+    def _au_role_a_l_arrivee(self, nom):
+        """Une incapacité de commander ne retire pas du rôle de la traversée."""
+        from . import sante as SA
+        if nom in self.perso["absents"]:
+            return False
+        if nom == self.capitaine["nom"]:
+            # Sans relève, la fiche du dernier titulaire reste accessible.
+            # Les anciennes carrières au jour n'ont pas toujours de corps.
+            identite = IDS.personne(self)
+            if any(a["personne_id"] == identite if a.get("personne_id") else a["nom"] == nom
+                   for a in self.anciens):
+                return False
+        corps = SA.corps(self, nom)
+        if "quarts" in self.vie and (nom not in self.vie["quarts"]["gens"] or corps is None):
+            return False
+        return not corps or not (corps.get("decede") or corps.get("hors_bord"))
+
     def _terminer(self):
         from . import temoignages as TEM
         TEM.relever_faits_monde(self)
@@ -1673,6 +1690,17 @@ class Carriere:
             self.relations[A.servi(self)] -= 2
             self.noter(f"L'équipage a raconté son voyage sur le quai. {round(100 * retenue)} % de l'indemnité sont retenus, et l'on parle de vous.")
         self.encaisser(gagne)
+        # Compter le voyage avant que l'escale n'envoie des gens étudier à terre.
+        titulaire = self._au_role_a_l_arrivee(self.capitaine["nom"])
+        participants = [p for nom, p in self.equipage.items() if self._au_role_a_l_arrivee(nom)]
+        if titulaire:
+            participants.append(self.capitaine)
+        for p in participants:
+            if p is not self.capitaine:
+                p["competence"] += (1000 - p["competence"]) // 40
+            D.compter(p, "missions")
+            if self.mission.get("eclat"):
+                D.compter(p, "eclats")
         P.escale(self)
         F.controler(self)
         self.decouvrir(*{"Mars": ("escale_mars",), "Ceinture": ("escale_ceinture",), "Vénus": ("laboratoire",)}.get(self.lieu, ()))
@@ -1680,27 +1708,24 @@ class Carriere:
         entendues = self.bord.escale(self.lieu)
         if entendues:
             self.noter("On parle au port de : " + ", ".join(TECHNOS[t].nom.lower() for t in entendues) + ".")
-        for p in self.equipage.values():  # l'expérience d'une mission, de moins en moins forte
-            p["competence"] += (1000 - p["competence"]) // 40
-        for p in (self.capitaine, *self.equipage.values()):
-            D.compter(p, "missions")
-            if self.mission.get("eclat"):
-                D.compter(p, "eclats")
         if m.get("de_son_chef"):   # personne n'attendait ce vaisseau
             pass
         elif m["id"] == "libre" or not self.onu and m["id"] in ("courrier", "histoire"):
             self.courriers += 1
-            self.service += 3
+            if titulaire:
+                self.service += 3
             if self.allegeance["camp"]:
                 self.relations[self.allegeance["camp"]] += 2
         elif m["id"] in ("courrier", "histoire"):
             self.courriers += 1
-            self.service += 4
+            if titulaire:
+                self.service += 4
             self.relations["ONU"] += 2
             self.relations[C.LIEUX[self.lieu]["faction"]] += 2
         elif m["id"] == "contrat":
             self.courriers += 1
-            self.service += 3
+            if titulaire:
+                self.service += 3
             for phrase in (EV.terminer(self, m) or AM.terminer(self, m) or CV.terminer(self, m), CO.captures(self, m)):
                 if phrase:
                     self.noter(phrase)
@@ -1719,7 +1744,15 @@ class Carriere:
                 INS.etat(self)["ordre"]["sort"] = self.mission.get("agent")   # l'agent monté à bord y reste
         for phrase in RE.terminer(self, m):
             self.noter(phrase)
-        self.noter(f"Arrivée : {m['vers']}. " + ("Personne ne vous y attendait." if m.get("de_son_chef") else f"{'Mission manquée' if T.manque(self) >= 1 else 'Mission accomplie'}, {gagne} crédits d'indemnité."))
+        if m.get("de_son_chef"):
+            bilan = "Personne ne vous y attendait."
+        elif T.manque(self) >= 1:
+            bilan = f"Mission manquée, {gagne} crédits d'indemnité."
+        elif not titulaire or self.mission.get("assaut") in ("repoussee", "abandonnee"):
+            bilan = f"Règlement du bord, {gagne} crédits d'indemnité."
+        else:
+            bilan = f"Mission accomplie, {gagne} crédits d'indemnité."
+        self.noter(f"Arrivée : {m['vers']}. {bilan}")
         remise = CV.arriver(self)
         if remise:
             self.noter(remise)
@@ -1736,9 +1769,9 @@ class Carriere:
         # Le corps récupère avec le temps ; une arrivée ne le remet pas à zéro.
         if "quarts" not in self.vie:
             self.vie.pop("corps_g", None)
-        if self.onu and not self.echelon:
+        if titulaire and self.onu and not self.echelon:
             self._monter("Pour votre première mission")
-        elif eclat:
+        elif titulaire and eclat:
             R.reagir(self, "exploit")
             self._eclat()
         EF.escale(self)
