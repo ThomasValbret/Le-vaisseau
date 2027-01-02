@@ -88,6 +88,14 @@ async function entrer(p, texte) {
     const dernierPost=journal.length;
     await p.waitForTimeout(1100);
     assert.equal(journal.length,dernierPost);
+    const mesures=await p.evaluate(()=>window.mesuresVol||[]);
+    if(mesures.length){
+      const ordre=mesures.find(t=>t.type==="homme");
+      assert.equal(ordre.vue,debut.instant);
+      assert.equal(ordre.avant,recu.instant);
+      assert(ordre.file_ms>0&&ordre.saisie_ms<=ordre.reception_ms);
+      fs.writeFileSync("mesures.json",JSON.stringify(mesures,null,2));
+    }
     await p.screenshot({path:"ordres.png"});
     // Une demande réservée au quai en plein vol doit être refusée explicitement.
     await entrer(p,"jours 1");
@@ -111,6 +119,8 @@ async function entrer(p, texte) {
     const retour=await caler(p);
     console.log("actualisation",JSON.stringify({initial,retour}));
     assert.equal(retour.vitesse,0);
+    assert(await p.evaluate(()=>ticketTemps==null),"Le reçu ne donne pas le contrôle");
+    if(retour.avance?.restantes)assert(await p.locator("#avance-reste").isVisible());
     const avanceServeur=lireTraitements().at(-1);
     console.log("contrôleur",JSON.stringify(avanceServeur));
     assert.equal(avanceServeur.type,"temps");

@@ -32,7 +32,7 @@ const url="http://127.0.0.1:"+port+"/", bureau=cdp!=="0";
   const input=p.locator("#panneau-commandement .saisie input");
   await input.fill("etat");
   await input.press("Enter");
-  const avant=await p.evaluate(()=>({occupe,instant:etat.instant,saisie:document.querySelector(".saisie input").value}));
+  const avant=await p.evaluate(()=>({file:document.getElementById("file-ordres")?.innerText,occupe,instant:etat.instant,saisie:document.querySelector(".saisie input").value}));
   console.log(avant,posts);
   assert(avant.occupe&&avant.instant===21600&&avant.saisie==="");
   const depart=[...posts];
@@ -42,6 +42,9 @@ const url="http://127.0.0.1:"+port+"/", bureau=cdp!=="0";
   await p.evaluate(()=>requete);
   const retour=await p.evaluate(()=>({instant:etat.instant,vitesse,revision:etat.revision,refus:etat.refus,
     avis:document.getElementById("avis-bord").innerText,
+    recuSansTicket:ticketTemps==null,
+    avertissement:document.getElementById("incertitude")?.getClientRects().length ?
+      document.getElementById("ordres-perdus").innerText : null,
     reprise:derniereAvance,incertaine:avanceIncertaine}));
   await p.screenshot({path:"file.png"});
   const serveur=fs.readFileSync("traitements.jsonl","utf8").trim().split("\n").map(x=>JSON.parse(x));
@@ -52,11 +55,18 @@ const url="http://127.0.0.1:"+port+"/", bureau=cdp!=="0";
   assert.equal(serveur.filter(t=>t.type==="temps").length,1);
   assert.equal(retour.instant-21600,serveur[0].avance.jouees);
   assert.equal(retour.vitesse,0);
+  assert.match(avant.file||"",/En attente · 2/);
   for(const type of ["homme","ligne"])assert(serveur.filter(t=>t.type===type).length<=1);
   // Un abandon sans explication est une anomalie. Un ordre non envoyé ne doit pas
   // être exécuté sur un contexte différent pour faire passer ce contrôle.
   if(!serveur.some(t=>t.action==="rapport")||!serveur.some(t=>t.type==="ligne")){
-    assert(retour.avis||retour.refus||retour.incertaine,"Vérifier la perte silencieuse des ordres en attente");
+    assert(retour.avertissement?.includes("Aucun renvoi automatique."),"Vérifier la perte silencieuse des ordres en attente");
+    assert(/attente non envoyés|sans confirmation/.test(retour.avertissement));
+    assert(retour.recuSansTicket);
+    assert.deepEqual(posts,depart,"Aucun renvoi depuis l’onglet rechargé");
+    await p.locator("#lu-ordres").click();
+    assert(!await p.locator("#incertitude").isVisible());
+    assert.equal(await p.evaluate(()=>etat.instant),retour.instant);
   }
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
