@@ -278,10 +278,50 @@ def promesse(c, nom, engagement, port):
                1 if tenu else -1, date=horloge.instant_du_pas(c))
 
 
+# Une lecture personnelle, sans ajouter de fait à la lettre ni agir au nom de la personne.
+COURRIER = {
+    "naissance": (
+        ("solidarite", 1, "Je prendrai volontiers le quart de quelqu'un qui a besoin de rentrer."),
+        ("solidarite", -1, "Je veux réserver mes prochaines permissions à ma famille."),
+        ("interet_materiel", 1, "Je veux mettre une part de ma solde de côté pour cet enfant."),
+        ("equite", 1, "Les permissions pour voir ses enfants devraient valoir pour tous les grades."),
+        ("verite", -1, "Cette première photo, j'ai envie de la garder pour moi."),
+    ),
+    "parent_malade": (
+        ("solidarite", 1, "J'aimerais qu'on me relève un moment. Je le ferai pour les autres."),
+        ("solidarite", -1, "Ce qui compte pour moi, c'est de retrouver les miens."),
+        ("equite", 1, "Pour un deuil, chacun devrait avoir le même droit de rentrer."),
+        ("verite", 1, "J'ai besoin qu'on me raconte ce qui s'est passé, même si c'est pénible."),
+        ("verite", -1, "Pour le moment, je préfère garder ce deuil pour moi."),
+    ),
+}
+
+
 def nouvelle(c, nom, pli):
-    """Le souvenir porte la date de remise, le message conserve sa provenance."""
+    """Interpréter une seule fois le pli remis, sur la fiche du destinataire."""
+    from . import temoignages as TEM
+    ident = IDS.personne(c, nom)
+    date = horloge.instant_du_pas(c)
+    if not ident or pli["destinataire"] != ident:
+        return
+    if not any(d["reference"] == pli["reference"] and d["date"] == date and d["donnees"] == pli
+               for d in TEM.documents(c, "courrier", TEM.adresse_personnelle(c, nom))):
+        return
+    fiche = PE.de(c, nom)
     source = {k: pli[k] for k in ("reference", "jour", "emission", "source", "canal")}
-    texte = f"Mes proches m'ont écrit « {pli['texte']} »."
-    PN.retenir(PE.de(c, nom), "rapporte", source, texte,
-               "Je comprends ceux qui demandent à rentrer.", "solidarite", 1,
-               date=horloge.instant_du_pas(c))
+    rappel = ""
+    for i, episode in PN.souvenirs(fiche):
+        origine = episode["source"]
+        if origine["reference"] == pli["reference"]:
+            return
+        # Un retour à quai a pu être constaté bien avant l'arrivée du pli.
+        # Il n'établit ni la présence auprès du proche ni l'issue à terre.
+        if (episode["genre"] == "vecu" and origine["reference"] == "promesse:" + pli["cle"]
+                and origine["jour"] == pli["jour"] and episode["date"] <= date):
+            source["souvenir_promesse"] = i
+            rappel = ("Le jour convenu, nous étions encore en vol. " if origine["port"] is None
+                      else "Le jour convenu, nous étions à quai. ")
+    options = COURRIER.get(pli["cle"], (("solidarite", 1, "Je comprends ceux qui demandent à rentrer."),))
+    axe, sens, lecture = max(options, key=lambda x: x[1] * PN.valeur(fiche, x[0]))
+    texte = f"Mes proches m'ont écrit « {pli['texte']} »"
+    PN.retenir(fiche, "rapporte", source, texte, rappel + lecture, axe, sens, date=date)
