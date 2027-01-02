@@ -339,20 +339,34 @@ def _ensemble(c):
 
 def _former(c):
     """Quelqu'un apprend d'un plus habile du même service."""
+    from . import biographies
     services = {}
     for n, p in c.equipage.items():
-        services.setdefault(p["specialite"], []).append(n)
+        if biographies.disponible(c, n):
+            services.setdefault(p["specialite"], []).append(n)
     services = [sorted(g, key=lambda n: (-c.equipage[n]["competence"], n)) for _, g in sorted(services.items()) if len(g) > 1]
     for i in range(1 + len(c.equipage) // 20) if services else ():
-        g = services[tirage(c.graine, "service", c.jour, i) % len(services)]
-        maitre, eleve = g[0], g[1 + tirage(c.graine, "eleve", c.jour, i) % (len(g) - 1)]
+        debut = tirage(c.graine, "service", c.jour, i) % len(services)
+        binome = _binome_formation(c, services[debut:] + services[:debut], i)
+        if binome is None:
+            return
+        maitre, eleve = binome
         gain = (c.equipage[maitre]["competence"] - c.equipage[eleve]["competence"]) * (1 + c.effet("apprentissage")) // 60
         gain = int(gain)
         c.equipage[eleve]["competence"] += gain
         if gain:
-            from . import biographies
             biographies.transmettre_exercice(c, maitre, eleve)
             lier(c, maitre, eleve, 1, "formation")
+
+
+def _binome_formation(c, services, i):
+    """Si le formateur est isolé, un autre binôme peut encore travailler."""
+    from . import biographies
+    for groupe in services:
+        for rang, maitre in enumerate(groupe[:-1]):
+            eleves = biographies.eleves_a_portee(c, maitre, groupe[rang + 1:])
+            if eleves:
+                return maitre, eleves[tirage(c.graine, "eleve", c.jour, i) % len(eleves)]
 
 
 def etape(c):

@@ -184,6 +184,22 @@ def _exercice(c, maitre, connus, date):
                 return i, cours["source"], recu
 
 
+def eleves_a_portee(c, maitre, eleves):
+    """Portée d'une démonstration de métier parmi les personnes disponibles."""
+    ident = IDS.personne(c, maitre)
+    eleves = [n for n in eleves if IDS.personne(c, n) != ident]
+    quarts = c.vie.get("quarts")
+    if quarts is None:
+        return eleves
+    from . import quarts as Q
+    postes = quarts["gens"]
+    case = postes[maitre].get("case")
+    if not case:
+        return []
+    places = Q.cases_contact(c, case)
+    return [n for n in eleves if tuple(postes[n].get("case") or ()) in places]
+
+
 def transmettre_exercice(c, maitre, eleve):
     """À la leçon réussie, transmettre un seul exemple, jamais les avis privés."""
     from . import temoignages as TEM
@@ -195,11 +211,8 @@ def transmettre_exercice(c, maitre, eleve):
         if (not ident or IDS.personne(c, nom) != ident or (fiche.get(PN.CLE) or {}).get("personne_id") != ident
                 or not disponible(c, nom, parole=True)):
             return
-    quarts = c.vie.get("quarts")
-    if quarts is not None:
-        postes = quarts["gens"]
-        if not postes[maitre].get("case") or postes[maitre]["case"] != postes[eleve]["case"]:
-            return
+    if not eleves_a_portee(c, maitre, [eleve]):
+        return
     date = horloge.instant_du_pas(c)
     connus = {x["source"]["reference"] for _, x in PN.souvenirs(b)}
     choix = _exercice(c, maitre, connus, date)
