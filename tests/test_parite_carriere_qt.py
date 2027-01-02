@@ -23,7 +23,7 @@ class Parite(unittest.TestCase):
         self.addCleanup(w.close)
         return w
 
-    def test_cadence_et_pause_en_qt2d_sans_jouer_la_scene(self):
+    def test_cadence_et_pause_en_vue_2d_sans_jouer_la_scene(self):
         j = self.jeu
         j._lancer(lambda lire, ecrire: campagne._livrer_abordage(j.c, "prendre", 0, lire, ecrire))
         try:
@@ -38,7 +38,7 @@ class Parite(unittest.TestCase):
             if j.fil:
                 j._repondre("rendre")
 
-    def test_pause_volontaire_et_decision_reportee_en_qt3d(self):
+    def test_pause_volontaire_et_decision_reportee_en_vue_3d(self):
         j = self.jeu
         self.p.partir()
         j.c._parvenir()
@@ -68,7 +68,7 @@ class Parite(unittest.TestCase):
             w.onglet(k)
             self.assertTrue(w.panneau().strip(), k)
 
-    def test_widgets_n_affichent_pas_les_etats_bruts_non_recus(self):
+    def test_panneaux_n_affichent_pas_les_etats_bruts_non_recus(self):
         e = deepcopy(self.jeu.etat())
         with patch.object(self.jeu, 'etat', return_value=e):
             w = self.ouvrir()
@@ -100,7 +100,7 @@ class Parite(unittest.TestCase):
         autre.agir(action)
         self.assertEqual(w.jeu.c.exporter(), autre.c.exporter())
 
-    def test_http_qt2d_et_qt3d_partagent_donnees_et_actions(self):
+    def test_http_et_webengine_en_2d_et_3d_partagent_donnees_et_actions(self):
         w = self.ouvrir()
         url = f'http://127.0.0.1:{w.service.serveur.server_port}'
         t = H.instant(self.jeu.c)

@@ -1,31 +1,46 @@
-# Clients graphiques de carrière — référence de lancement
+# Une passerelle, deux hôtes
 
-## Une carrière, plusieurs clients
+[Décision du responsable X-D35 du 2 janvier 2027](https://github.com/ThomasValbret/Le-vaisseau/pull/7#issuecomment-8296700952) · [Lancement](../DESKTOP.md) · [Règles](regles.md)
 
-La passerelle est commune au Web, au bureau Chromium et à la nouvelle fenêtre Qt WebEngine. Les clients Qt historiques restent disponibles.
+## Contrat commun
 
-| Client | Commande explicite de cette livraison | Autre entrée | Contrôleur |
-| --- | --- | --- | --- |
-| Navigateur | `python -m vaisseau --client web --partie partie.json` | `python -m vaisseau --jouer partie.json` | `vaisseau.jeu.Jeu` |
-| Bureau Chromium | `python -m vaisseau --client bureau` | Bureau.cmd ou Bureau.command | le même `Jeu` |
-| Passerelle Qt WebEngine | `python -m vaisseau --client qt` | Bureau-Qt.cmd ou Bureau-Qt.command | le même `Jeu` |
-| Bureau Qt 2D | `python -m vaisseau --client qt2d --partie partie.json` | `python -m vaisseau.desktop partie.json` | le même `Jeu` |
-| Bureau Qt 3D | `python -m vaisseau --client qt3d --partie partie.json` | `python -m vaisseau --desktop partie.json` | `PartieHybride` raccordée à `Jeu` |
+**S0** maintient une entrée depuis le dossier du jeu. Le raccourci et le lanceur propre au système appellent `python -m vaisseau`. Le sélecteur et la préférence de `vaisseau/lancement.py` précèdent la création de toute partie. L’installation consentie de Qt peut relancer Python dans l’environnement local. Seul l’interpréteur final ouvre le contrôleur.
 
-`python -m vaisseau --clients` énumère ces entrées. `--partie` est facultatif ; pour commencer sans sauvegarde, omettre cette option. Les exemples avec `--partie partie.json` désignent une sauvegarde existante. Utilisez Python 3.12 et [les instructions Qt](../DESKTOP.md). La passerelle Qt utilise `requirements-qt.txt`. Les deux clients historiques se contentent de `requirements-desktop.txt`.
+**Le propriétaire métier** implémente la capacité, ses coûts, sa temporalité, ses droits et sa projection accessible une fois. **S5** présente ce contrat une fois dans les panneaux communs. Les vues intérieure 2D, intérieure 3D, tactique et stellaire consultent cette même carrière. Les règles et la géométrie restent dans les systèmes existants. La position d’un équipier, les portes et sa capacité d’agir conditionnent l’exécution réelle d’un ordre.
 
-La vue 3D représente le bord physique et ses occupants ; la tactique et la carte du système sont d'autres vues, pas d'autres parties. L'ouverture de l'Atelier 3D depuis Qt 2D partage le contrôleur existant. Tous les clients lisent le même format de carrière. **Ne pas ouvrir simultanément deux processus indépendants sur un même fichier de sauvegarde : ce n'est pas un mode multiclient synchronisé.**
+`vaisseau/serveur.py` dessert sur la boucle locale la même page et le même `Jeu`. Le navigateur et la fenêtre `QWebEngineView` de `vaisseau/bureau_qt.py` utilisent ce serveur. Les adaptations d’hôte se limitent à l’installation, la fenêtre, la fermeture, les entrées, les ressources et le rendu. Le son et les préférences locales d’affichage peuvent différer. Le choix du mode d’ouverture ne modifie ni l’horloge ni le fichier de partie.
 
-## État exact au contrôle du 29 décembre 2026
+## Autorité et fenêtres
 
-| Référence | Statut vérifié / usage |
+- Le verrou système du lanceur porte sur le dossier de travail. Il est libéré à la fermeture ou à la mort du processus. Éviter d’ouvrir un fichier commun depuis deux installations distinctes.
+- Lire `GET /etat`. Transmettre sur chaque `POST /commande` les champs `session_temps` et `revision` de la vue qui a servi à la décision. Remplacer la vue par la réponse. Pour les avances, conserver aussi le protocole de prise de contrôle par fenêtre et de ticket consommable.
+- Sous `jeu.verrou`, un changement de session, une révision dépassée ou une référence absente entraîne un refus avec la projection à jour et `perimee`. Une avance refusée garde sa durée en solde. Ne jamais rejouer automatiquement l’ordre ni les clics en attente. Un pilote HTTP doit aussi suivre ce contrat.
+- Le réglage `/ouverture` appartient à l’accueil local. Il ne peut ni changer la partie en cours ni créer un autre serveur.
+
+## Retrait d’une ancienne présentation
+
+Distinguer la possibilité, l’implémentation, la commande, la représentation et le diagnostic. Une action physique licite garde un chemin effectif. Un geste redondant peut disparaître. Un raccourci qui crée une indemnité sans travail ni approche ne se porte pas. S2 suit l’accostage effectif et son règlement. Les acteurs réalisent les opérations ordinaires selon les conditions locales. S5 expose les ordres utiles au capitaine et les moyens de déléguer.
+
+Les modules des anciens clients et les anciens lanceurs de carrière sont retirés. Les bancs de plan, d’assaut et de combat restent distincts de la carrière. Les contrats d’entretien des drones par identité, de soins localisés, de colmatage et de conduite des services se traitent avec leurs propriétaires, indépendamment du choix de fenêtre. La commande métier demeure une voie utilisable quand elle est légitime.
+
+## Recette indépendante S1
+
+| Garantie à reprendre | Vérification sur la passerelle |
 | --- | --- |
-| `main@3d2b552` | Référence intégrée après fusion de #107 ; contient les trois clients. |
-| `codex/capitaine-situe-20261229@b672b6d` | PR #107 fusionnée, CI intégrale réussie ; ce n'est plus une branche à réintégrer. |
-| `codex/interface-commandement-20261229` | PR #108 publiée, ouverte en brouillon. Tête initiale `6d2754a`, puis corrections de parité sur cette même PR. |
-| `thomas-kimi-personnalisation-graphique` | Tête `9cb346d` au contrôle : aucun commit propre face à #108. Pas un quatrième client plus avancé. |
+| Les anciens widgets représentaient le bord et ses volumes | Vérifier les pixels des deux vues, la rotation, les couches de la carte, les armes et la géométrie inchangée. Un clic de vue ne joue aucune durée. |
+| Dossier, lieux, ordres et rapports | Vérifier destinataire et effet d’un ordre, refus sans droit et absence d’information non reçue. Ouvrir un portrait laisse la file d’ordres intacte. |
+| Plusieurs clients partageaient les formats | Dans le navigateur, générer, commander et sauvegarder. Quitter, rouvrir dans Qt et reprendre le même instant. Répéter en sens inverse. Deux sauvegardes concurrentes issues de la même vue ne produisent qu’une écriture. |
+| Continuation spatiale et pause | Reprendre en engagement, alterner les projections, jouer une seconde et retrouver la même interaction. La scène et les dialogues ne gouvernent pas le temps. |
 
-Les options `--client`, `--partie`, `--clients` et le rendu amélioré sont dans la proposition #108, **pas encore dans le main contrôlé**. La CI initiale `52440109677` de #108 a échoué ; cinq assertions ont été reproduites puis traitées. Le résultat de la tête corrigée doit être vérifié séparément. Voir [le rapport de parité](echange/codex/parite-carriere-2026-12-29.md).
+Un test historique qui imposait le nom d’un exécutable, d’une classe ou un contournement de la simulation est remplacé selon X-D35. Conserver les garanties positives et négatives sur les conséquences. Les contrôles de poursuite, de franchissement des 6 000 secondes et de consommation restent dans les tests de carrière. Les contrôles graphiques utilisent Qt WebEngine et un navigateur réel. Un test hors écran Qt seul ne qualifie ni le navigateur, ni les pilotes GPU, ni l’intégration au bureau de chaque OS.
+
+Sous Python 3.12 avec les dépendances Qt installées, exécuter dans des processus distincts si nécessaire.
+
+```sh
+python -m unittest tests.test_lancement tests.test_jeu.Page tests.test_page
+python -m tests.recette_bureau_qt
+python -m unittest tests.test_desktop tests.test_desktop_3d tests.test_interface_graphique_qt tests.test_raccords_desktop_qt tests.test_parite_carriere_qt tests.test_capitaine_situe_qt tests.test_sante_reconciliation_qt tests.test_continuations_spatiales_qt
+```
 
 ## Références historiques, pas clients à lancer
 
@@ -38,38 +53,3 @@ Les options `--client`, `--partie`, `--clients` et le rendu amélioré sont dans
 | `Partie3D`, `--combat`, `--abordage`, `--assaut`, `--plan` | Bancs et exercices explicitement hors carrière. Leurs diagnostics ou commandes directes ne démontrent pas les droits du capitaine. |
 
 Ce classement ne supprime ni ne renomme de branche distante. Les anciens documents de prototype sont conservés comme historique, avec ce renvoi explicite.
-
-## Ce qui est effectivement commun et ce qui ne l'est pas
-
-Carrière, missions, personnes, sauvegarde, temps et conséquences passent par les autorités communes. Les comptes rendus machines/sécurité/navigation/intendance utilisent le même fournisseur de connaissance ; les demandes et les ordres courants suivent les quarts.
-
-Qt 3D présente ses propres panneaux résumés à partir de la réponse publique `Jeu.etat()`. **Passerelle complète** y ouvre les dix panneaux de Qt 2D avec ce même contrôleur, sans recréer la carrière : commandement, équipage, dossier, travail, cale, port/mission, monde, rapports, carte et atelier. Le minuteur parent est arrêté ; seul le panneau actif demande l'avancement. La fermeture arrête le minuteur de ce panneau.
-
-| Fonction | Navigateur | Qt 2D | Qt 3D |
-|---|---|---|---|
-| Date, état reçu, commandes | API `Jeu` | Même API | Façade vers le même `Jeu` |
-| Vue du bord | Vue web | Coupe Qt | Projection 3D du même bord |
-| Rapports et décisions | Réponse publique | Réponse publique | Résumés publics et Passerelle complète |
-| Panneaux de carrière avancés | Panneaux web | Dix panneaux natifs | Les mêmes dix panneaux, accessibles sans nouvelle partie |
-| Tactique et carte | Vues canoniques | Vues canoniques | Vues canoniques ; aucune arène ajoutée |
-| Banc technique | Lancement explicite | Lancement explicite | Diagnostics seulement en banc explicite |
-
-Un test associe un vrai serveur HTTP et les widgets des deux clients Qt au même contrôleur. Cela vérifie données, commandes et calendrier sur les cas exercés, **pas la parité exhaustive de tous les boutons**. Le rendu web n'est pas validé visuellement par ce test. Les contraintes de sauvegarde/scène, dossiers médicaux de #94 et actions historiques à reprendre restent identiques ou explicitement ouvertes ; aucun écran ne vaut preuve de leur achèvement.
-
-## Lire la vue
-
-Les petites étiquettes nomment le plan installé : ce ne sont pas des instruments donnant l'état réel. Le survol fournit le nom complet et distingue un emplacement observé d'un état non observé. Les silhouettes différencient tourelle, tubes lance-missiles, défense rapprochée, réservoirs et équipements intérieurs. Une option d'affichage ne pose, ne déplace ni ne répare un objet.
-
-La coupe initiale est celle du capitaine, tournée vers les faces portant les meubles. Les noms tentent plusieurs positions et s'effacent lorsque la place manque plutôt que de se superposer ; le survol demeure. Les armes sont les objets déjà installés, avec leurs positions et faces réelles. Un plan connu n'autorise ni diagnostic caché ni invention d'une arme.
-
-## Recette
-
-```sh
-python -m vaisseau --clients
-python -m unittest tests.test_interface_commandement
-QT_QPA_PLATFORM=offscreen python -m unittest tests.test_interface_graphique_qt
-node --check vaisseau/jeu.js
-node --check vaisseau/rendu.js
-```
-
-Les captures livrées sont celles des vrais clients Qt sur une carrière `parole`, pas celles d'un banc. Le rendu navigateur n'a pas été vérifié visuellement dans cet environnement : Chromium refuse la navigation locale avec `ERR_BLOCKED_BY_ADMINISTRATOR`. La syntaxe JavaScript et les tests Python de page/API sont distincts de cette validation visuelle.

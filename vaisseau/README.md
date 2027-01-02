@@ -1,24 +1,12 @@
-# Jouer la carrière — clients intégrés
+# Jouer à bord
 
-La carrière de La Parole débute avec la mission Première parole. Le navigateur et les deux clients Qt commandent la même carrière. [Choisir le client, identifier la branche et distinguer les bancs](../docs/clients-graphiques.md). L'ancien scénario de cargo freiné vers Cérès n'est pas le lancement de carrière actuel.
+Ouvrez **Le Vaisseau.cmd** sous Windows ou **Le Vaisseau.command** sous macOS et Linux avec Python 3.12. La commande équivalente est `python -m vaisseau`.
 
-## Lancer
+Choisissez **Jouer dans le navigateur** ou **Jouer sur le bureau · Qt**. La première ouverture sur le bureau propose l’installation locale de Qt WebEngine si nécessaire. Pour changer le choix mémorisé, ouvrez **Accueil → Paramètres → Au prochain lancement** ou relancez avec `--choisir`.
 
-Utilisez Python 3.12 et installez `requirements-desktop.txt` pour les clients Qt. Depuis la racine du dépôt :
+Les deux modes partagent le panneau de commandement, les vues 2D, 3D, tactique et stellaire et les mêmes sauvegardes. Sauvegardez puis quittez depuis l’accueil avant de changer de mode.
 
-```sh
-python3 -m vaisseau              # accueil de la carrière
-python3 -m vaisseau --graine 2   # graine reproductible de carrière
-python3 -m vaisseau --jouer partie.json   # joue la carrière à bord, en tuiles
-python3 -m vaisseau --desktop             # vue 3D de la même carrière
-python3 -m vaisseau.desktop               # client Qt 2D de la même carrière
-python3 -m chantier partie.json           # client clavier de la même carrière
-python3 -m vaisseau --plan       # visite La Parole, le vaisseau en tuiles
-python3 -m vaisseau --combat     # exercice de combat dans le terminal
-```
-
-La page s'ouvre dans votre navigateur, à une adresse visible de votre seul ordinateur. Ctrl+C dans le terminal arrête le jeu. Sous Windows, remplacez `python3` par `py`.
-
+[Lanceur](../DESKTOP.md) · [Guide de la première traversée](../PLAYTEST.md)
 
 ## Commander
 
@@ -52,7 +40,7 @@ Les règles sont dans `chantier/cameras.py` et ne dépendent d'aucun affichage. 
 
 ## Jouer à bord
 
-`--jouer partie.json` reprend la partie, ou la commence si le fichier n'existe pas. Sans nom de fichier, la partie n'est pas gardée. « Sauvegarder » écrit le fichier.
+Dans **Charger**, choisissez le fichier JSON puis **Reprendre**. Vous pouvez aussi utiliser `python -m vaisseau --partie partie.json`.
 
 Le temps avance minute par minute. **Espace** met en pause, `1` à `6` règlent l'allure. On donne ses ordres en pause ou en marche. La partie s'arrête seule quand une décision vous attend.
 
@@ -132,13 +120,13 @@ Les abordages et les assauts se jouent sur le plan, avec un brouillard : vous do
 
 ## Voir un vaisseau construit
 
-`python3 -m vaisseau --plan partie.json` dessine un vaisseau sauvegardé depuis le chantier (`python3 -m chantier`, puis `sauver partie.json`). Le fichier est relu toutes les deux secondes : gardez la page ouverte, sauvez, le plan change.
+`python -m vaisseau --plan partie.json` ouvre un banc de lecture hors carrière.
 
 Survolez une tuile pour lire son matériau et son état. Cliquez sur un compartiment pour le cadrer. La liste d'équipage se filtre par nom, grade, spécialité ou poste. Cette page montre le vaisseau, elle ne permet pas encore de le construire.
 
 ## Banc historique de Cérès
 
-Lancez `python3 -m vaisseau.texte` pour cet exercice borné. Sa page historique peut aussi servir de banc dans les essais du serveur. Pour jouer la carrière au clavier, lancez `python3 -m chantier` et tapez `temps SECONDES` pour avancer l’horloge commune.
+Cette section documente un exercice historique pour les tests du moteur. La carrière se joue depuis la passerelle.
 
 1. Lisez l'écran. `->` indique la valeur prévue à la fin du quart avec vos ordres actuels.
 2. Donnez vos ordres. Chaque ordre affiche aussitôt son effet : `1 reparer vie`.
@@ -181,7 +169,7 @@ L'épilogue révèle si le message était vrai. Il rejoue aussi vos mêmes ordre
 
 Les combats sont rares, et la plupart des vaisseaux de guerre n'ont personne à bord. Le banc historique et `--combat` proposent un exercice sur une copie, avec des tableaux et des pas de deux minutes.
 
-En carrière, le terminal, le navigateur et les clients Qt utilisent le même contrôleur. `temps SECONDES` peut atteindre une rencontre dans le terminal. `tactique` affiche les informations accessibles et `sauver FICHIER` conserve le calcul spatial et sa suite lorsqu’ils sont sérialisables. Les conséquences et les décisions de mission restent dans la carrière.
+En carrière, les deux hôtes utilisent le même contrôleur. La vue tactique suit les contacts et les décisions du monde.
 
 **Trois missions du port se règlent en combat**, dès qu'on y retient un choix marqué `[combat]`. L'issue décide de la paie, de la confiance du client et de l'action d'éclat ; les dégâts restent.
 
@@ -246,7 +234,7 @@ Remplissez les cases encadrées, ou tapez une commande : `missiles 6`, `antimiss
 
 **Le piratage** (`--cyber`) demande quelqu'un à bord : `aucun`, `hacker` ou `equipe_rouge`. `proteger` défend drones et IA. `attaquer` gêne l'adversaire dès 40 % de contrôle, et une équipe rouge peut retourner un chasseur entier, au prix d'une liaison ouverte vers vous.
 
-**Avec votre vaisseau.** `python3 -m vaisseau --vaisseau partie.json` fait l'exercice avec une sauvegarde du chantier, sans jamais la modifier ; ajoutez `--combat` pour le terminal. L'état des tuiles, l'équipage, la fatigue, les hangars, tourelles, antimissiles et bouclier comptent, ainsi que les postes de hacker, d'équipe rouge (avec une baie d'intrusion) et d'armement. Les technologies installées améliorent tir, leurres, brouillage, armes à énergie, liaisons, discrétion, manœuvre et capteurs. Le vaisseau de départ n'a ni drones ni bouclier. Chaque vaisseau emporte 12 missiles, et 12 de plus par tuile `lance_missiles`.
+**Avec votre vaisseau.** `python -m vaisseau --combat --vaisseau partie.json` utilise le vaisseau sauvegardé pour un exercice.
 
 **La technologie décide de ce que les tableaux contiennent** (`--techno`) : `optique` laisse des cases vides et des fourchettes larges, `fusion` resserre les mesures, `reseau` démasque les faux missiles.
 
@@ -264,7 +252,7 @@ Trois choses à savoir. L'adversaire arrête trois ou quatre missiles par salve 
 
 - `scenario.py` : équipage, liens, pannes, messages et réglages. C'est ici qu'on ajoute du contenu.
 - `moteur.py` : les règles, sans affichage.
-- `terminal.py` : le client clavier de carrière.
+- `jeu.py`, `serveur.py` et `jeu.js` portent le contrôleur, le service local et sa présentation commune.
 - `interface.py` : l'écran et les commandes du banc historique.
 - `combat.py` : le combat et ses tableaux, communs au terminal et à la page.
 - `abordage.py` : l'abordage, compartiment par compartiment.

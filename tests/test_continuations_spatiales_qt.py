@@ -23,7 +23,7 @@ class RepriseClients(unittest.TestCase):
         self.assertIsNone(j.fil)
         return j
 
-    def test_sauvegarde_http_reprise_widgets_et_horloge_unique(self):
+    def test_sauvegarde_http_reprise_webengine_et_horloge_unique(self):
         j = self.ouvrir()
         serveur = creer_serveur(jeu=j)
         fil = Thread(target=serveur.serve_forever, daemon=True); fil.start()
@@ -31,10 +31,20 @@ class RepriseClients(unittest.TestCase):
             with TemporaryDirectory() as dossier:
                 fichier = Path(dossier) / 'partie.json'
                 url = f'http://127.0.0.1:{serveur.server_address[1]}/commande'
-                requete = Request(url, json.dumps({'type': 'sauver', 'fichier': str(fichier)}).encode(), {'Content-Type': 'application/json'})
+                with urlopen(url.removesuffix('commande') + 'etat', timeout=10) as reponse:
+                    vue = json.load(reponse)
+                commande = dict(type='sauver', fichier=str(fichier), revision=vue['revision'],
+                                session_temps=vue['session_temps'])
+                requete = Request(url, json.dumps(commande).encode(), {'Content-Type': 'application/json'})
                 with urlopen(requete, timeout=10) as reponse:
                     e = json.loads(reponse.read())
                 self.assertIsNone(e['refus'])
+                original = fichier.read_bytes()
+                with urlopen(requete, timeout=10) as reponse:
+                    double = json.load(reponse)
+                self.assertTrue(double['perimee'])
+                self.assertEqual(double['revision'], e['revision'])
+                self.assertEqual(fichier.read_bytes(), original)
                 r = Jeu(fichier)
             p = PartieHybride(r.c, jeu=r)
             w = Fenetre(jeu=r)

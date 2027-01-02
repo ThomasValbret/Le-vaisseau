@@ -1,40 +1,28 @@
-LE VAISSEAU    /    PLAYTEST C — MONDE VIVANT
+LE VAISSEAU
+Une carrière, deux façons d’ouvrir la passerelle
 
-1. Extrayez tout le dossier Le-Vaisseau dans un répertoire où vous pouvez
-   écrire. Ne lancez pas le jeu à l’intérieur du ZIP. Python 3.12 est requis.
-   Le navigateur et la fenêtre de bureau partagent la même campagne.
-   Le lanceur Web fonctionne avec Python seul. Qt est facultatif.
+1. Utilisez Python 3.12 et un dossier accessible en écriture.
+   Windows          Double-cliquez sur Le Vaisseau.cmd.
+   macOS et Linux   Ouvrez Le Vaisseau.command ou lancez sh "Le Vaisseau.command".
+   Pour créer un raccourci unique sur le bureau, exécutez une fois dans ce dossier
+   py -3.12 -m outils.installer_raccourci sous Windows ou
+   python3.12 -m outils.installer_raccourci sous macOS ou Linux.
 
-2. Choisissez un seul lanceur. Gardez le terminal ouvert pendant la partie.
-   Windows          double-clic sur Lancer.cmd ou Bureau.cmd
-   macOS et Linux   depuis ce dossier, sh Lancer.command ou sh Bureau.command
-   Bureau utilise Chrome ou Chromium. Sinon utilisez Lancer et un navigateur
-   récent. Si le port est occupé, ajoutez --port 0 à la commande du lanceur.
-   Pour la passerelle dans une fenêtre Qt sans navigateur externe
-   Windows          double-clic sur Bureau-Qt.cmd
-   macOS et Linux   sh Bureau-Qt.command
-   Si Qt WebEngine manque, tapez o puis Entrée pour autoriser l’installation
-   locale dans .venv-qt. Prévoyez Internet et environ 260 Mo à télécharger
-   la première fois. Ensuite le jeu fonctionne hors connexion.
-   F11 alterne fenêtre et plein écran. Voir DESKTOP.md en cas de difficulté.
+2. Choisissez le navigateur ou la fenêtre Qt. Le navigateur fonctionne hors ligne.
+   Sans Qt WebEngine, le lanceur propose un téléchargement local après votre accord.
+   Si Python ne fournit pas Tk, faites le choix dans le terminal.
+   « Mémoriser mon choix » évite de redemander à chaque lancement.
+   Accueil → Paramètres → Au prochain lancement permet de changer d’avis.
 
-   Commande Web directe depuis ce dossier, si les scripts sont désactivés
-   Windows          py -3.12 -m vaisseau --client web --port 0
-   macOS et Linux   python3.12 -m vaisseau --client web --port 0
+3. Générez un monde avec la graine proposée, la vôtre ou une graine aléatoire.
+   Consultez son histoire, puis Nouvelle partie → Prendre le commandement.
+   Un portrait ouvre un dossier. Pour commander, utilisez Parler et ordonner.
+   Le même panneau donne accès à l’intérieur 2D et 3D, à la vue tactique
+   et à la carte du système. Espace suspend ou reprend le temps.
 
-3. Choisissez votre graine ou « Au hasard », puis « Générer un monde ».
-   Pour une première traversée, gardez parole. Lisez la chronique, choisissez
-   « Nouvelle partie », puis « Prendre le commandement ». Le temps est arrêté.
-   Dans Ordres, ouvrez un portrait. Services donne accès aux autres panneaux.
-   Préparez le départ ou appareillez vers la Lune. Cliquez sur une allure
-   pour faire avancer le monde. Espace suspend ou reprend le temps.
-   Le calcul peut prendre plusieurs secondes. Une mission peut rester en attente.
+4. Sauvegardez avant Accueil → Quitter → Fermer le jeu. Fermer seulement
+   l’onglet du navigateur laisse le serveur local en marche.
+   Relancez Le Vaisseau dans le même dossier puis Charger → Reprendre.
+   Les deux modes utilisent les mêmes fichiers. Gardez une copie de vos parties.
 
-4. Sauvegardez avant Accueil puis Quitter. Au redémarrage, utilisez Charger,
-   choisissez le fichier puis Reprendre. Pour une ancienne partie, faites
-   une copie dans un autre dossier avant de la charger. Ne lancez jamais deux
-   sessions sur la même sauvegarde. Aucune partie n’est fournie.
-
-PLAYTEST.md détaille les commandes et les limites. MANIFESTE.txt identifie
-la révision et les fichiers. Pour signaler un incident, indiquez la révision,
-la graine, le lieu, l’heure du bord et la dernière action effectuée.
+Voir PLAYTEST.md pour la première traversée et DESKTOP.md pour le dépannage.

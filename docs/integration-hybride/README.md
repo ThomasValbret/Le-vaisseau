@@ -6,15 +6,13 @@ Le jeu jouable est la carrière historique. Le moteur 3D en est la physique : pl
 
 ## Lancer
 
-```sh
-python3 -m vaisseau                      # accueil, prologue, carrière hybride
-python3 -m vaisseau --jouer              # même carrière
-python3 -m vaisseau --jouer partie.json  # reprendre
-python3 -m chantier                      # carrière dans le terminal
-python3 -m vaisseau --desktop            # vue 3D de la même carrière (Qt)
-python3 -m vaisseau.desktop              # client Qt 2D de la même carrière
-python3 -m vaisseau --combat             # exercice de combat, hors carrière
-```
+Ouvrez **Le Vaisseau.cmd** sous Windows ou **Le Vaisseau.command** sous macOS et Linux avec Python 3.12. La commande équivalente est `python -m vaisseau`.
+
+Choisissez **Jouer dans le navigateur** ou **Jouer sur le bureau · Qt**. La première ouverture sur le bureau propose l’installation locale de Qt WebEngine si nécessaire. Pour changer le choix mémorisé, ouvrez **Accueil → Paramètres → Au prochain lancement** ou relancez avec `--choisir`.
+
+Les deux modes partagent le panneau de commandement, les vues 2D, 3D, tactique et stellaire et les mêmes sauvegardes. Sauvegardez puis quittez depuis l’accueil avant de changer de mode.
+
+Les documents de portage de ce dossier décrivent le travail historique. La [référence de lancement](../clients-graphiques.md) prévaut.
 
 ## Socle
 
