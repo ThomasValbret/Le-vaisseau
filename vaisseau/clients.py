@@ -2,6 +2,7 @@
 CLIENTS = {
     "web": {"nom": "Navigateur", "controleur": "Jeu", "entree": "vaisseau.serveur"},
     "bureau": {"nom": "Fenêtre Web", "controleur": "Jeu", "entree": "vaisseau.serveur"},
+    "qt": {"nom": "Passerelle Qt", "controleur": "Jeu", "entree": "vaisseau.bureau_qt"},
     "qt2d": {"nom": "Bureau 2D", "controleur": "Jeu", "entree": "vaisseau.desktop"},
     "qt3d": {"nom": "Bureau 3D", "controleur": "PartieHybride → Jeu", "entree": "vaisseau.desktop_3d"},
 }

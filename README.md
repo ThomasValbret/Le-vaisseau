@@ -6,14 +6,15 @@ Le vaisseau : 2156-2256
 
 [Guide du Playtest C — Monde vivant](PLAYTEST.md) · Python 3.12, puis **Lancer.cmd** sous Windows ou `sh Lancer.command` sous macOS et Linux.
 
-Au premier lancement Web ou bureau Chromium, choisissez **Générer un monde**, lisez son histoire puis choisissez **Nouvelle partie**. La graine proposée est `parole`. **Charger** reste accessible pour reprendre une sauvegarde personnelle.
+Au premier lancement Web, bureau Chromium ou **Bureau-Qt**, choisissez **Générer un monde**, lisez son histoire puis choisissez **Nouvelle partie**. La graine proposée est `parole`. **Charger** reste accessible pour reprendre une sauvegarde personnelle.
 
-La même carrière est accessible dans le navigateur, dans une fenêtre Web de bureau et avec les clients historiques Qt.
+**Bureau-Qt** ouvre la même passerelle dans Qt WebEngine, sans navigateur externe. Avec Python 3.12, ouvrez **Bureau-Qt.cmd** sous Windows ou lancez `sh Bureau-Qt.command` sous macOS ou Linux. Le lanceur propose l’installation locale de Qt si nécessaire. Pour l’installation manuelle, voir [le guide du bureau](DESKTOP.md). Les clients historiques Qt 2D et Qt 3D restent disponibles.
 
 ```sh
 python -m vaisseau --clients
 python -m vaisseau --client web
 python -m vaisseau --client bureau
+python -m vaisseau --client qt
 python -m vaisseau --client qt2d
 python -m vaisseau --client qt3d
 ```

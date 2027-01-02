@@ -1,0 +1,3 @@
+# La passerelle Qt utilise le moteur Web embarqué. PySide6-Addons et
+# PySide6-Essentials sont installés avec les versions compatibles.
+PySide6-WebEngine>=6.12.1.140,<7

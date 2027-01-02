@@ -271,7 +271,8 @@ class Clients(unittest.TestCase):
     def test_manifest_clients_de_carriere_et_aucun_banc(self):
         from vaisseau.clients import CLIENTS,catalogue
         from vaisseau.__main__ import arguments
-        self.assertEqual(set(CLIENTS),{"web","bureau","qt2d","qt3d"})
+        self.assertEqual(set(CLIENTS),{"web","bureau","qt","qt2d","qt3d"})
+        self.assertEqual(CLIENTS["qt"]["controleur"], CLIENTS["web"]["controleur"])
         for cle in ("controleur", "entree"):
             self.assertEqual(CLIENTS["bureau"][cle], CLIENTS["web"][cle])
         self.assertIn("hors carrière",catalogue())

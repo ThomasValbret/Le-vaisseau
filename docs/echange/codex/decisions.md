@@ -99,3 +99,7 @@ Le responsable confirme l'identité persistante des personnes et des composants,
 ## Décision validée — 2 janvier 2027, Playtest C — Monde vivant
 
 Le responsable demande une distribution cumulative de la carrière commune, avec les travaux compatibles des branches et des PR. La génération du monde précède la première prise de commandement, sans partie fournie. Le même jeu dessert Web et bureau. Garder les anciennes sauvegardes, les ressources et les possibilités, la protection de main et la qualification indépendante S1. Aucun raccourci de simulation pour la démonstration ou la durée des tests. La livraison reste figée, les travaux suivants reprennent séparément. Voir [le raccord S0](sessions/LV-S0-20270102-C.md).
+
+## Mandat du 2 janvier 2027 · Raccord bureau après le Playtest C
+
+Le responsable demande le raccord bureau à la suite de l’essai des clients Qt. Le choix technique S0 consiste à afficher la passerelle existante dans Qt WebEngine, sur le serveur de carrière local. L’option `--client qt` s’ajoute à Web, bureau Chromium, Qt 2D et Qt 3D. Aucune règle métier ni donnée de partie ne dépend du nouveau lanceur. La branche de livraison Playtest-C reste figée.

@@ -1,18 +1,20 @@
 # Clients graphiques de carrière — référence de lancement
 
-## Une branche d'intégration, trois clients
+## Une carrière, plusieurs clients
 
-**Le jeu intégré vit dans `ThomasValbret/Le-vaisseau:main`. Il n'existe pas une branche graphique à récupérer séparément pour obtenir ses fonctionnalités.** Les trois clients ci-dessous vivent dans le même arbre et utilisent la même carrière. Les branches de développement sont des candidatures à l'intégration, pas trois variantes du jeu.
+La passerelle est commune au Web, au bureau Chromium et à la nouvelle fenêtre Qt WebEngine. Les clients Qt historiques restent disponibles.
 
-| Client | Commande explicite de cette livraison | Alias déjà présent dans main | Contrôleur |
+| Client | Commande explicite de cette livraison | Autre entrée | Contrôleur |
 | --- | --- | --- | --- |
 | Navigateur | `python -m vaisseau --client web --partie partie.json` | `python -m vaisseau --jouer partie.json` | `vaisseau.jeu.Jeu` |
+| Bureau Chromium | `python -m vaisseau --client bureau` | Bureau.cmd ou Bureau.command | le même `Jeu` |
+| Passerelle Qt WebEngine | `python -m vaisseau --client qt` | Bureau-Qt.cmd ou Bureau-Qt.command | le même `Jeu` |
 | Bureau Qt 2D | `python -m vaisseau --client qt2d --partie partie.json` | `python -m vaisseau.desktop partie.json` | le même `Jeu` |
 | Bureau Qt 3D | `python -m vaisseau --client qt3d --partie partie.json` | `python -m vaisseau --desktop partie.json` | `PartieHybride` raccordée à `Jeu` |
 
-`python -m vaisseau --clients` énumère ces entrées. `--partie` est facultatif ; pour commencer sans sauvegarde, omettre cette option. Les exemples avec `--partie partie.json` désignent une sauvegarde existante. Python 3.11 ou plus récent ; les clients Qt demandent `python -m pip install -r requirements-desktop.txt`. Sous Windows, `py` peut remplacer `python`.
+`python -m vaisseau --clients` énumère ces entrées. `--partie` est facultatif ; pour commencer sans sauvegarde, omettre cette option. Les exemples avec `--partie partie.json` désignent une sauvegarde existante. Utilisez Python 3.12 et [les instructions Qt](../DESKTOP.md). La passerelle Qt utilise `requirements-qt.txt`. Les deux clients historiques se contentent de `requirements-desktop.txt`.
 
-La vue 3D représente le bord physique et ses occupants ; la tactique et la carte du système sont d'autres vues, pas d'autres parties. L'ouverture de l'Atelier 3D depuis Qt 2D partage le contrôleur existant. Les trois clients lisent le même format de carrière. **Ne pas ouvrir simultanément deux processus indépendants sur un même fichier de sauvegarde : ce n'est pas un mode multiclient synchronisé.**
+La vue 3D représente le bord physique et ses occupants ; la tactique et la carte du système sont d'autres vues, pas d'autres parties. L'ouverture de l'Atelier 3D depuis Qt 2D partage le contrôleur existant. Tous les clients lisent le même format de carrière. **Ne pas ouvrir simultanément deux processus indépendants sur un même fichier de sauvegarde : ce n'est pas un mode multiclient synchronisé.**
 
 ## État exact au contrôle du 29 décembre 2026
 

@@ -1,12 +1,31 @@
-> **Référence actuelle : [Clients graphiques de carrière](docs/clients-graphiques.md).** Qt 2D et Qt 3D vivent dans le même dépôt que le navigateur et partagent la carrière ; aucune ancienne branche de portage n'est à récupérer séparément.
+# Le Vaisseau · Bureau Qt
 
-> Sur cette branche, `--jouer` ouvre la carrière dans la page, `--desktop` ouvre la vue 3D de la même carrière, et `python3 -m vaisseau.desktop` ouvre le client Qt 2D de cette carrière. Voir [docs/integration-hybride/README.md](docs/integration-hybride/README.md).
+**Pour la passerelle du Playtest C avec illustrations, musique et quatre vues**, ouvrez le dossier décompressé dans un emplacement où vous pouvez écrire. Python 3.12 est requis.
 
-# Playtest natif — Qt
+- Windows · double-cliquez sur **Bureau-Qt.cmd**.
+- macOS ou Linux · ouvrez un terminal dans ce dossier et lancez `sh Bureau-Qt.command`.
 
-Le portage Qt historique a été intégré dans `main`. Les anciennes branches `quentin/playtest-desktop` et `quentin/playtest-3d` ne sont pas les branches à récupérer pour lancer le jeu actuel. L'interface navigateur reste disponible ; les trois points d'entrée ne disposent pas encore de tous les mêmes raccords (voir [la reprise du 28 décembre](docs/echange/codex/reprise-audit-2026-12-28.md)).
+Si Qt WebEngine est absent, le lanceur propose de le télécharger dans `.venv-qt`. Tapez **o** et validez pour accepter. Comptez environ 260 Mo de téléchargement initial. En cas de refus, vous pouvez toujours utiliser **Lancer**. Sur Linux, la création de l’environnement peut demander le paquet système `python3-venv` correspondant à votre version de Python.
 
-## Installation et lancement
+Cette fenêtre Qt intègre le moteur d’affichage de Qt WebEngine. Chrome ou Chromium séparés ne sont pas requis. Le serveur du jeu reste sur cet ordinateur, sur un port libre. Les réglages du profil Qt sont temporaires. La musique peut commencer après le premier geste. **F11** bascule le plein écran.
+
+Choisissez une graine, **Générer un monde**, **Nouvelle partie**, puis **Prendre le commandement**. Pour une partie existante, fermez d’abord l’autre client puis utilisez **Charger** et **Reprendre**. Sauvegardez avant **Accueil → Quitter → Fermer le jeu**. Fermer par la croix demande confirmation et ne sauvegarde pas. [Guide de carrière](PLAYTEST.md)
+
+## Installation manuelle facultative
+
+Avec votre environnement Python activé dans le dossier du jeu, exécutez les deux premières commandes. Pour rouvrir directement une partie existante, utilisez la troisième au lieu de la deuxième.
+
+```sh
+python -m pip install -r requirements-qt.txt
+python -m vaisseau --client qt
+python -m vaisseau --client qt --partie "partie-parole.json"
+```
+
+Sous Windows, vous pouvez remplacer `python` par `py -3.12` hors environnement virtuel. Sur Mac et Linux, utilisez `python3.12`. Si Qt WebEngine ne fournit pas de paquet compatible avec votre plateforme, choisissez le lanceur Web. Ne désactivez pas l’isolation de Chromium pour démarrer le jeu.
+
+## Clients historiques Qt 2D et 3D
+
+### Installation et lancement
 
 Python 3.12, sous Windows, Linux ou macOS :
 
@@ -17,7 +36,7 @@ python -m pip install -r requirements-desktop.txt
 python -m vaisseau.desktop
 ```
 
-Sous Windows, utiliser éventuellement `py -3` à la place de `python`. Sous Linux, Qt peut demander les bibliothèques système EGL, GL, X11/XCB ou Wayland. Sous Ubuntu/Debian, installer au besoin `sudo apt install libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0`. Seul PySide6 Essentials est requis : le paquet WebEngine n'est pas installé. Aucun navigateur, WebView, serveur HTTP ou accès réseau n'est utilisé par le client après installation.
+Sous Windows, utiliser éventuellement `py -3` à la place de `python`. Sous Linux, Qt peut demander les bibliothèques système EGL, GL, X11/XCB ou Wayland. Sous Ubuntu/Debian, installer au besoin `sudo apt install libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0`. Pour ces deux anciens clients, seul PySide6 Essentials est requis : le paquet WebEngine n'est pas installé. Aucun navigateur, WebView, serveur HTTP ou accès réseau n'est utilisé par le client après installation.
 
 `--desktop` ouvre la vue 3D de la même carrière, pas ce client à plat.
 

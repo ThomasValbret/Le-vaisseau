@@ -12,11 +12,13 @@ Décompressez l’archive dans un dossier accessible en écriture. Utilisez Pyth
 
 Gardez le terminal ouvert. Le navigateur doit afficher [le jeu local](http://127.0.0.1:8760/). Si ce port est occupé, utilisez `--port 0` et ouvrez l’adresse indiquée dans le terminal. La musique démarre après un premier geste. Le bouton ♪ et le volume restent accessibles en jeu. Le navigateur conserve les réglages pour l’adresse utilisée.
 
-Pour jouer dans une fenêtre dédiée, double-cliquez sur **Bureau.cmd** sous Windows, ou tapez `sh Bureau.command` sous macOS ou Linux. Le lanceur cherche Chrome ou Chromium. Si nécessaire, indiquez le chemin de son exécutable dans la variable d’environnement VAISSEAU_CHROMIUM. La commande équivalente est `python3.12 -m vaisseau --client bureau`. Les clients Qt historiques ont des dépendances distinctes. Les nouveaux graphismes et la musique concernent la passerelle Web et sa fenêtre de bureau.
+Pour jouer dans une fenêtre dédiée, double-cliquez sur **Bureau.cmd** sous Windows, ou tapez `sh Bureau.command` sous macOS ou Linux. Le lanceur cherche Chrome ou Chromium. Si nécessaire, indiquez le chemin de son exécutable dans la variable d’environnement VAISSEAU_CHROMIUM. La commande équivalente est `python3.12 -m vaisseau --client bureau`. Les clients Qt historiques ont des dépendances distinctes. Les nouveaux graphismes et la musique concernent la passerelle Web et ses fenêtres de bureau Chromium et Qt WebEngine.
+
+Pour la passerelle commune dans Qt, ouvrez **Bureau-Qt.cmd** sous Windows ou lancez `sh Bureau-Qt.command` sous macOS ou Linux. Confirmez si vous souhaitez installer Qt WebEngine localement. F11 bascule le plein écran. [Installation et reprise sous Qt](DESKTOP.md)
 
 ## Première traversée
 
-L’archive ne contient aucune partie enregistrée. Au premier lancement Web ou bureau Chromium, gardez la graine `parole` pour le parcours de référence, saisissez la vôtre ou choisissez **Au hasard**. Cliquez sur **Générer un monde**. Lisez son histoire, puis commencez votre carrière dans ce même monde. Si vous avez déjà une partie ailleurs, **Charger** permet de saisir son chemin dès le premier écran.
+L’archive ne contient aucune partie enregistrée. Au premier lancement Web, bureau Chromium ou Bureau-Qt, gardez la graine `parole` pour le parcours de référence, saisissez la vôtre ou choisissez **Au hasard**. Cliquez sur **Générer un monde**. Lisez son histoire, puis commencez votre carrière dans ce même monde. Si vous avez déjà une partie ailleurs, **Charger** permet de saisir son chemin dès le premier écran.
 
 1. **Nouvelle partie** puis **Prendre le commandement** démarre la campagne. Choisissez un nom de fichier libre. Le jeu écrit la partie lorsque vous choisissez **Sauvegarder**.
 2. Dans **Ordres** (Commandement), lisez l’ordre **Première parole**. Ouvrez un portrait pour consulter un dossier. **Rapports** permet de solliciter un service et de comparer des témoignages. **Monde connu** montre ce qui est parvenu au bord. L’absence de compte rendu ne prouve pas l’absence de problème.

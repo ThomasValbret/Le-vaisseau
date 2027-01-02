@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from .abordage import BUTS, Abordage, jouer_abordage
 from .assaut import mener
+from .clients import CLIENTS
 from .combat import ADVERSAIRES, CYBERS, IAS, TECHNOS, Combat, jouer_combat
 from .materiel import ARMEMENTS, armement, groupe
 from .moteur import Partie
@@ -17,7 +18,7 @@ from .sauvegarde import SauvegardeIllisible, armer, equiper, lire_plan, ouvrir
 def arguments():
     a = argparse.ArgumentParser(prog="python3 -m vaisseau", description="Le vaisseau : la carrière, et des exercices hors carrière.")
     a.add_argument("--clients", action="store_true", help="liste les clients de carrière")
-    a.add_argument("--client", choices=("web", "bureau", "qt2d", "qt3d"), help="client de carrière ; bureau ouvre la page Web dans Chromium ou Chrome")
+    a.add_argument("--client", choices=tuple(CLIENTS), help="client de carrière (bureau utilise Chrome ou Chromium, qt utilise Qt WebEngine)")
     a.add_argument("--partie", metavar="FICHIER", help="sauvegarde de carrière pour --client")
     a.add_argument("--graine", help="graine proposée pour générer le monde. Par défaut, parole pour la carrière et tirage au sort pour les exercices")
     a.add_argument("--jouer", nargs="?", const="", metavar="FICHIER", help="joue la carrière dans la page, avec pause active ; FICHIER : la partie à reprendre, ou à créer")
@@ -68,7 +69,7 @@ def main():
         print(catalogue())
         return
     if o.partie and not o.client:
-        a.error("--partie s'utilise avec --client web, bureau, qt2d ou qt3d.")
+        a.error("--partie s'utilise avec --client web, bureau, qt, qt2d ou qt3d.")
     if o.client:
         if o.combat or o.abordage or o.assaut or o.plan is not None or o.desktop is not None or o.jouer is not None or o.vaisseau:
             a.error("Choisissez un client de carrière OU un ancien raccourci/exercice, pas les deux.")
@@ -96,6 +97,16 @@ def main():
             jeu = Jeu(o.jouer or None, o.graine or "parole", accueil=not o.jouer, choisir_monde=True)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
             a.error(f"{o.jouer} n'est pas une partie que l'on puisse reprendre. {erreur}")
+        if o.client == "qt":
+            try:
+                from .bureau_qt import lancer as lancer_qt
+            except ImportError as erreur:
+                a.error(f"Qt WebEngine indisponible ({erreur}). Lancez Bureau-Qt ou installez "
+                        "les dépendances avec python -m pip install -r requirements-qt.txt")
+            try:
+                return lancer_qt(jeu, o.port)
+            except OSError as erreur:
+                a.error(f"Impossible d’ouvrir le serveur local ({erreur}). Essayez --port 0.")
         return lancer(None, o.port, ouvrir_interface, jeu=jeu)
     bord = None
     if o.vaisseau:
@@ -139,4 +150,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

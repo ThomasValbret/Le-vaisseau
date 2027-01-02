@@ -3,14 +3,22 @@ LE VAISSEAU    /    PLAYTEST C — MONDE VIVANT
 1. Extrayez tout le dossier Le-Vaisseau dans un répertoire où vous pouvez
    écrire. Ne lancez pas le jeu à l’intérieur du ZIP. Python 3.12 est requis.
    Le navigateur et la fenêtre de bureau partagent la même campagne.
-   Aucun paquet Python, Git, Qt ou serveur distant à installer pour ces modes.
+   Le lanceur Web fonctionne avec Python seul. Qt est facultatif.
 
 2. Choisissez un seul lanceur. Gardez le terminal ouvert pendant la partie.
    Windows          double-clic sur Lancer.cmd ou Bureau.cmd
    macOS et Linux   depuis ce dossier, sh Lancer.command ou sh Bureau.command
    Bureau utilise Chrome ou Chromium. Sinon utilisez Lancer et un navigateur
    récent. Si le port est occupé, ajoutez --port 0 à la commande du lanceur.
-   Commande directe depuis ce dossier, si les scripts sont désactivés
+   Pour la passerelle dans une fenêtre Qt sans navigateur externe
+   Windows          double-clic sur Bureau-Qt.cmd
+   macOS et Linux   sh Bureau-Qt.command
+   Si Qt WebEngine manque, tapez o puis Entrée pour autoriser l’installation
+   locale dans .venv-qt. Prévoyez Internet et environ 260 Mo à télécharger
+   la première fois. Ensuite le jeu fonctionne hors connexion.
+   F11 alterne fenêtre et plein écran. Voir DESKTOP.md en cas de difficulté.
+
+   Commande Web directe depuis ce dossier, si les scripts sont désactivés
    Windows          py -3.12 -m vaisseau --client web --port 0
    macOS et Linux   python3.12 -m vaisseau --client web --port 0
 
